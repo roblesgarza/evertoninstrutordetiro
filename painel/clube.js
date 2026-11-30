@@ -20,6 +20,7 @@ async function clbListar() {
   const r = await clbApi("clubes");
   if (r && r.ok) { CLB.lista = r.clubes || []; CLB.podeCriar = !!r.pode_criar; if (!CLB.lista.some((c) => c.id === CLB.clubeId)) CLB.clubeId = CLB.lista.length ? CLB.lista[0].id : ""; }
   else CLB.lista = CLB.lista || [];
+  if (typeof montarMenu === "function" && document.querySelector("#menu")) montarMenu();
   if (tela === "conta" || tela === "clube") render();
 }
 async function clbCarregar() {
