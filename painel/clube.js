@@ -6,6 +6,8 @@ let CLB = { lista: null, podeCriar: false, clubeId: guardar.get("cac_clube") || 
   caixa: guardar.get("cac_caixa") || "Caixa 1",
   saida: { passo: "ler", codigo: "", produto: null, lotes: [], lote: "", caixas: 1, preco: "", pagamento: "Pix", atiradorId: "", atiradorNome: "", atInfo: null, busca: "", ultimo: null, enviando: false, novoProd: null },
   consulta: { termo: "", res: null, buscando: false },
+  aluguel: { passo: "lista", armaId: "", atiradorId: "", atiradorNome: "", busca: "", vist: {}, foto: null, valor: "", pagamento: "Pix", devolver: null, enviando: false, hist: null },
+  manut: null, hist: null,
   rel: { de: "", ate: "", dados: null, gerando: false }, vendas: { de: "", ate: "", dados: null, gerando: false }, form: null };
 async function clbApi(acao, extra = {}) {
   const token = guardar.get("cac_token");
@@ -35,6 +37,39 @@ const clbReal = (v) => v === null || v === undefined || v === "" || isNaN(Number
 const clbNum = (v) => { const n = Number(String(v ?? "").replace(/\./g, "").replace(",", ".")); return isFinite(n) ? n : NaN; };
 const clbMun = (p) => !p || !p.categoria || p.categoria === "municao";
 const clbDias = (d) => d ? Math.round((new Date(d + "T12:00:00") - new Date()) / 864e5) : null;
+
+// arquivo (foto comprimida ou PDF) -> data URL para enviar ao servidor
+async function clbArquivoDataUrl(f) {
+  if (!f) return null;
+  if (f.type === "application/pdf") { if (f.size > 8 * 1024 * 1024) throw new Error("PDF maior que 8 MB."); return await new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = err; r.readAsDataURL(f); }); }
+  if (!/^image\//.test(f.type)) throw new Error("Envie uma foto ou um PDF.");
+  const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = URL.createObjectURL(f); });
+  const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+  return cv.toDataURL("image/jpeg", 0.8);
+}
+function clbManutStatus(a) {
+  const u = CLB.dados && CLB.dados.ultima_manutencao && CLB.dados.ultima_manutencao[a.id];
+  if (!u) return { cls: "at", txt: "sem manutenção registrada", ult: null, vence: null };
+  const vence = new Date(new Date(u.data + "T12:00:00").getTime() + (a.manutencao_dias || 180) * 864e5);
+  const d = Math.round((vence - new Date()) / 864e5);
+  return { cls: d < 0 ? "cr" : d <= 15 ? "at" : "ok", txt: d < 0 ? "manutenção vencida há " + -d + " dias" : "manutenção em dia (próxima " + vence.toLocaleDateString("pt-BR") + ")", ult: u, vence };
+}
+function clbEstoqueBaixo() {
+  const D2 = CLB.dados; if (!D2) return [];
+  const tot = {}; for (const s of D2.saldos || []) tot[s.produto_id] = (tot[s.produto_id] || 0) + s.caixas;
+  return (D2.produtos || []).filter((p) => p.ativo !== false && p.estoque_minimo !== null && p.estoque_minimo !== undefined && (tot[p.id] || 0) <= p.estoque_minimo).map((p) => ({ p, qtd: tot[p.id] || 0 }));
+}
+const clbVistItens = [["funcionamento", "Funcionamento ok"], ["sem_avarias", "Sem avarias aparentes"], ["limpa", "Limpa"], ["acessorios", "Acessórios completos (carregadores, case)"]];
+function clbVistHtml(prefixo, v) {
+  return `<div style="display:grid;gap:6px">${clbVistItens.map(([k, t]) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="${prefixo}-${k}"${v[k] ? " checked" : ""} style="width:auto;min-height:auto"> ${t}</label>`).join("")}
+    <label>Carregadores<input id="${prefixo}-carregadores" inputmode="numeric" value="${esc(v.carregadores ?? "")}" style="max-width:110px"></label>
+    <label>Observações da vistoria<input id="${prefixo}-obs" maxlength="400" value="${esc(v.obs || "")}" placeholder="Ex.: risco na corrediça"></label>
+    <label>Foto da vistoria (opcional)<input type="file" id="${prefixo}-foto" accept="image/*" capture="environment"></label></div>`;
+}
+function clbVistLer(c, prefixo) { const q = (s) => c.querySelector(s); const o = {}; for (const [k] of clbVistItens) o[k] = !!(q("#" + prefixo + "-" + k) && q("#" + prefixo + "-" + k).checked); o.carregadores = q("#" + prefixo + "-carregadores") ? q("#" + prefixo + "-carregadores").value : ""; o.obs = q("#" + prefixo + "-obs") ? q("#" + prefixo + "-obs").value : ""; return o; }
+const clbVistResumo = (v) => !v ? "" : clbVistItens.filter(([k]) => v[k] === false).map(([, t]) => "sem: " + t.toLowerCase()).concat(v.carregadores !== null && v.carregadores !== undefined ? [v.carregadores + " carregador(es)"] : []).concat(v.obs ? [v.obs] : []).join(" · ") || "tudo ok";
 
 // GS1 (código com lote): ]C1/]d2 + (01)GTIN (17)validade (10)lote, com ou sem parênteses
 function clbGs1(raw) {
@@ -188,7 +223,8 @@ function clbConsultaHtml() {
 
 function clbEstoqueHtml() {
   const D2 = CLB.dados, sal = (D2.saldos || []).filter((s) => s.caixas !== 0);
-  return `<div class="card"><div class="caca-topo"><div class="rotulo">Estoque por lote</div><button class="btn sec" id="cl-ir-entrada" style="min-height:36px;padding:6px 12px">+ Entrada</button></div>
+  const baixo = clbEstoqueBaixo();
+  return (baixo.length ? `<div class="aviso critico" style="margin-bottom:12px"><span class="pequeno"><b>Estoque baixo:</b> ${baixo.map((x) => esc(x.p.descricao) + " (" + x.qtd + " de mínimo " + x.p.estoque_minimo + ")").join(" · ")}</span></div>` : "") + `<div class="card"><div class="caca-topo"><div class="rotulo">Estoque por lote</div><button class="btn sec" id="cl-ir-entrada" style="min-height:36px;padding:6px 12px">+ Entrada</button></div>
     ${sal.length ? `<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left">Produto</th><th style="text-align:left">Lote</th><th style="text-align:right">Qtd.</th><th style="text-align:right">Cartuchos</th></tr></thead><tbody>${sal.sort((a, b) => ((clbProd(a.produto_id) || {}).descricao || "") > ((clbProd(b.produto_id) || {}).descricao || "") ? 1 : -1).map((s) => { const p = clbProd(s.produto_id) || { descricao: "?", unidades_caixa: 0 }; return `<tr><td>${esc(p.descricao)}</td><td>${esc(s.lote)}</td><td style="text-align:right;font-weight:600${s.caixas < 0 ? ";color:var(--vermelho)" : s.caixas <= 3 ? ";color:var(--amarelo)" : ""}">${s.caixas}</td><td style="text-align:right">${clbMun(p) ? s.caixas * p.unidades_caixa : "—"}</td></tr>`; }).join("")}</tbody></table></div>` : '<div class="vazio" style="margin-top:8px">Nada em estoque ainda. Lance a primeira entrada lendo o código das embalagens.</div>'}</div>
     <div class="card" style="margin-top:14px"><div class="rotulo">Últimos registros</div>
     ${(D2.ultimas || []).length ? `<div class="lista" style="margin-top:8px">${D2.ultimas.slice(0, 40).map((u) => { const p = clbProd(u.produto_id) || { descricao: "?" }; return `<div class="linha caca-doc"${u.cancelado_em ? ' style="opacity:.5"' : ""}><div class="caca-topo"><div><div class="t">${u.tipo === "entrada" ? "Entrada" : esc(u.atirador_nome || "Venda")}</div><div class="pequeno">${esc(p.descricao)} · lote ${esc(u.lote)} · ${u.caixas} un.${u.valor_total !== null && u.valor_total !== undefined ? " · " + clbReal(u.valor_total) : ""}${u.caixa ? " · " + esc(u.caixa) : ""}${u.operador ? " · por " + esc(u.operador.split(" ")[0]) : ""}${u.cancelado_em ? " · desfeito" : ""}</div></div><span class="etiqueta ${u.tipo === "entrada" ? "ok" : ""}" style="white-space:nowrap">${clbHora(u.criado_em)}</span></div>${!u.cancelado_em && D2.papel === "gestor" ? `<button class="btn sec" data-desf="${u.id}" style="min-height:32px;padding:4px 10px;margin-top:6px">Desfazer</button>` : ""}</div>`; }).join("")}</div>` : '<div class="vazio" style="margin-top:8px">Nenhum registro ainda.</div>'}</div>`;
@@ -205,10 +241,11 @@ function clbProdutosHtml() {
       <label>Descrição<input id="cl-p-desc" maxlength="120" value="${esc(f.descricao || "")}"></label>
       <label>Calibre (munição)<input id="cl-p-cal" maxlength="40" value="${esc(f.calibre || "")}"></label>
       <label>Unidades por embalagem<input id="cl-p-un" inputmode="numeric" value="${esc(f.unidades_caixa || (f.categoria && f.categoria !== "municao" ? 1 : 50))}"></label>
+      <label>Estoque mínimo (alerta quando chegar nele)<input id="cl-p-min" inputmode="numeric" value="${f.estoque_minimo ?? ""}" placeholder="Ex.: 10"></label>
       <label>Preço de venda (R$)<input id="cl-p-preco" inputmode="decimal" value="${f.preco !== null && f.preco !== undefined ? esc(String(f.preco).replace(".", ",")) : ""}"></label>
       <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cl-p-ativo"${f.ativo === false ? "" : " checked"} style="width:auto;min-height:auto"> Ativo para venda</label>
       <div style="display:flex;gap:8px"><button class="btn" id="cl-p-ok">Salvar</button><button class="btn sec" id="cl-f-x">Cancelar</button></div></div>` : ""}
-    ${ps.length ? `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left">Produto</th><th style="text-align:left">Tipo</th><th style="text-align:right">Preço</th><th></th></tr></thead><tbody>${ps.map((p) => `<tr${p.ativo === false ? ' style="opacity:.5"' : ""}><td>${esc(p.descricao)}<div class="pequeno">${esc(p.codigo_barras)}${p.calibre ? " · " + esc(p.calibre) : ""}</div></td><td>${esc(CLB_CAT[p.categoria || "municao"] || "")}</td><td style="text-align:right">${clbReal(p.preco)}</td><td style="text-align:right">${g ? `<button class="btn sec" data-ed-prod="${p.id}" style="min-height:32px;padding:4px 10px">Editar</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<div class="vazio" style="margin-top:10px">Nenhum produto ainda. Ao ler um código novo na venda ou na entrada, o cadastro é pedido na hora.</div>'}</div>`;
+    ${ps.length ? `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left">Produto</th><th style="text-align:left">Tipo</th><th style="text-align:right">Preço</th><th style="text-align:right">Mínimo</th><th></th></tr></thead><tbody>${ps.map((p) => `<tr${p.ativo === false ? ' style="opacity:.5"' : ""}><td>${esc(p.descricao)}<div class="pequeno">${esc(p.codigo_barras)}${p.calibre ? " · " + esc(p.calibre) : ""}</div></td><td>${esc(CLB_CAT[p.categoria || "municao"] || "")}</td><td style="text-align:right">${clbReal(p.preco)}</td><td style="text-align:right">${p.estoque_minimo ?? "—"}</td><td style="text-align:right">${g ? `<button class="btn sec" data-ed-prod="${p.id}" style="min-height:32px;padding:4px 10px">Editar</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<div class="vazio" style="margin-top:10px">Nenhum produto ainda. Ao ler um código novo na venda ou na entrada, o cadastro é pedido na hora.</div>'}</div>`;
 }
 
 // importação de atiradores por planilha (CSV do Excel/Google Planilhas): nome, código de filiado, CR, validade do CR, WhatsApp
@@ -258,10 +295,60 @@ function clbAtiradoresHtml() {
 }
 
 function clbAcervoHtml() {
-  const D2 = CLB.dados, f = CLB.form && CLB.form.tipo === "arma" ? CLB.form : null, g = D2.papel === "gestor";
+  const D2 = CLB.dados, f = CLB.form && CLB.form.tipo === "arma" ? CLB.form : null, g = D2.papel === "gestor", M = CLB.manut, H = CLB.hist;
+  const comQuem = (id) => (D2.alugueis_abertos || []).find((x) => x.arma_id === id);
   return `<div class="card"><div class="caca-topo"><div class="rotulo">Acervo do clube (${(D2.armas || []).length})</div>${g ? '<button class="btn sec" id="cl-nova-arma" style="min-height:36px;padding:6px 12px">+ Arma</button>' : ""}</div>
-    ${f ? `<div style="display:grid;gap:10px;margin-top:10px"><label>Descrição<input id="cl-a-desc" maxlength="120" placeholder="Ex.: Pistola Taurus G2C" value="${esc(f.descricao || "")}"></label><label>Calibre<input id="cl-a-cal" maxlength="40" value="${esc(f.calibre || "")}"></label><label>Número de série<input id="cl-a-serie" maxlength="60" value="${esc(f.numero_serie || "")}"></label><label>Validade do CRAF<input id="cl-a-craf" type="date" value="${esc(f.craf_validade || "")}"></label><label>Observação<input id="cl-a-obs" maxlength="200" value="${esc(f.observacao || "")}"></label><div style="display:flex;gap:8px"><button class="btn" id="cl-a-ok">Salvar</button><button class="btn sec" id="cl-f-x">Cancelar</button></div></div>` : ""}
-    ${(D2.armas || []).length ? `<div class="lista" style="margin-top:10px">${D2.armas.map((a) => { const d = clbDias(a.craf_validade); return `<div class="linha caca-doc"><div class="caca-topo"><div><div class="t">${esc(a.descricao)}</div><div class="pequeno">${esc(a.calibre || "")}${a.numero_serie ? " · série " + esc(a.numero_serie) : ""}${a.craf_validade ? " · CRAF até " + br(a.craf_validade) : ""}</div></div>${d !== null ? `<span class="etiqueta ${cor(d)}" style="white-space:nowrap">${prazo(d)}</span>` : ""}</div>${g ? `<button class="btn sec" data-ed-arma="${a.id}" style="min-height:32px;padding:4px 10px;margin-top:6px">Editar</button>` : ""}</div>`; }).join("")}</div>` : '<div class="vazio" style="margin-top:10px">Nenhuma arma do clube cadastrada.</div>'}</div>`;
+    ${f ? `<div style="display:grid;gap:10px;margin-top:10px"><label>Descrição<input id="cl-a-desc" maxlength="120" placeholder="Ex.: Pistola Taurus G2C" value="${esc(f.descricao || "")}"></label><label>Calibre<input id="cl-a-cal" maxlength="40" value="${esc(f.calibre || "")}"></label><label>Número de série<input id="cl-a-serie" maxlength="60" value="${esc(f.numero_serie || "")}"></label><label>Validade do CRAF<input id="cl-a-craf" type="date" value="${esc(f.craf_validade || "")}"></label>
+      <label>Manutenção a cada (dias)<input id="cl-a-mdias" inputmode="numeric" value="${esc(f.manutencao_dias || 180)}"></label>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cl-a-alug"${f.para_aluguel ? " checked" : ""} style="width:auto;min-height:auto"> Disponível para aluguel</label>
+      <label>Valor do aluguel (R$)<input id="cl-a-valor" inputmode="decimal" value="${f.valor_aluguel !== null && f.valor_aluguel !== undefined ? esc(String(f.valor_aluguel).replace(".", ",")) : ""}"></label>
+      <label>Observação<input id="cl-a-obs" maxlength="200" value="${esc(f.observacao || "")}"></label><div style="display:flex;gap:8px"><button class="btn" id="cl-a-ok">Salvar</button><button class="btn sec" id="cl-f-x">Cancelar</button></div></div>` : ""}
+    ${M ? `<div class="card" style="margin-top:10px"><div class="rotulo">Registrar manutenção · ${esc(M.arma)}</div><div style="display:grid;gap:10px;margin-top:8px">
+      <label>Data<input id="cl-mn-data" type="date" value="${M.data}"></label>
+      <label>Tipo<select id="cl-mn-tipo">${[["preventiva", "Preventiva"], ["limpeza", "Limpeza"], ["corretiva", "Corretiva (conserto)"], ["troca_pecas", "Troca de peças"], ["vistoria", "Vistoria"]].map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+      <label>O que foi feito<input id="cl-mn-desc" maxlength="500"></label><label>Responsável (armeiro/oficina)<input id="cl-mn-resp" maxlength="120"></label>
+      <label>Evidência: foto ou PDF (nota, laudo do armeiro)<input type="file" id="cl-mn-arq" accept="image/*,application/pdf"></label>
+      ${CLB.falha ? `<div class="aviso critico"><span class="pequeno">${esc(CLB.falha)}</span></div>` : ""}
+      <div style="display:flex;gap:8px"><button class="btn" id="cl-mn-ok"${M.enviando ? " disabled" : ""}>${M.enviando ? "Salvando…" : "Salvar manutenção"}</button><button class="btn sec" id="cl-mn-x">Cancelar</button></div></div></div>` : ""}
+    ${H ? `<div class="card" style="margin-top:10px"><div class="caca-topo"><div class="rotulo">Histórico de manutenção · ${esc(H.arma)}</div><button class="btn sec" id="cl-hi-x" style="min-height:32px;padding:4px 10px">Fechar</button></div>${H.lista ? (H.lista.length ? `<div class="lista" style="margin-top:8px">${H.lista.map((x) => `<div class="linha caca-doc"><div class="caca-topo"><div><div class="t">${br(x.data)} · ${esc(x.tipo.replace("_", " "))}</div><div class="pequeno">${esc(x.descricao || "")}${x.responsavel ? " · " + esc(x.responsavel) : ""}</div></div>${x.link ? `<a class="btn sec" href="${esc(x.link)}" target="_blank" rel="noopener" style="min-height:32px;padding:4px 10px">Evidência</a>` : '<span class="pequeno">sem evidência</span>'}</div></div>`).join("")}</div>` : '<div class="vazio" style="margin-top:8px">Nenhuma manutenção registrada.</div>') : '<div class="pequeno" style="margin-top:8px">Carregando…</div>'}</div>` : ""}
+    ${(D2.armas || []).length ? `<div class="lista" style="margin-top:10px">${D2.armas.map((a) => { const d = clbDias(a.craf_validade), ms = clbManutStatus(a), al = comQuem(a.id); return `<div class="linha caca-doc"><div class="caca-topo"><div><div class="t">${esc(a.descricao)}</div><div class="pequeno">${esc(a.calibre || "")}${a.numero_serie ? " · série " + esc(a.numero_serie) : ""}${a.craf_validade ? " · CRAF até " + br(a.craf_validade) : ""}${a.para_aluguel ? " · aluguel " + clbReal(a.valor_aluguel) : ""}</div>
+        <div class="pequeno" style="margin-top:4px"><span class="etiqueta ${ms.cls}">${ms.txt}</span>${ms.ult ? " última: " + br(ms.ult.data) + " (" + esc(ms.ult.tipo.replace("_", " ")) + ")" : ""}${al ? ` <span class="etiqueta at">com ${esc(al.atirador_nome || "atirador")} desde ${clbHora(al.retirada_em)}</span>` : ""}</div></div>${d !== null ? `<span class="etiqueta ${cor(d)}" style="white-space:nowrap">${prazo(d)}</span>` : ""}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sec" data-mn="${a.id}" style="min-height:32px;padding:4px 10px">+ Manutenção</button><button class="btn sec" data-hi="${a.id}" style="min-height:32px;padding:4px 10px">Histórico</button>${g ? `<button class="btn sec" data-ed-arma="${a.id}" style="min-height:32px;padding:4px 10px">Editar</button>` : ""}</div></div>`; }).join("")}</div>` : '<div class="vazio" style="margin-top:10px">Nenhuma arma do clube cadastrada.</div>'}</div>`;
+}
+
+// ---------- aluguel de arma do clube com vistoria ----------
+function clbAluguelHtml() {
+  const D2 = CLB.dados, A = CLB.aluguel, abertos = D2.alugueis_abertos || [];
+  const arma = (id) => (D2.armas || []).find((x) => x.id === id) || { descricao: "?" };
+  const ocupadas = new Set(abertos.map((x) => x.arma_id));
+  const livres = (D2.armas || []).filter((a) => a.para_aluguel && a.ativo !== false && !ocupadas.has(a.id));
+  if (A.devolver) {
+    const al = abertos.find((x) => x.id === A.devolver) || {};
+    return `<div class="card"><div class="rotulo">Devolução · ${esc(arma(al.arma_id).descricao)}</div><p class="pequeno" style="margin:6px 0 10px">Com ${esc(al.atirador_nome || "")} desde ${al.retirada_em ? clbHora(al.retirada_em) : ""}. Na saída: ${esc(clbVistResumo(al.vistoria_saida))}.</p>
+      ${clbVistHtml("cl-vd", A.vist)}
+      ${CLB.falha ? `<div class="aviso critico" style="margin-top:10px"><span class="pequeno">${esc(CLB.falha)}</span></div>` : ""}
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="cl-dv-ok"${A.enviando ? " disabled" : ""}>${A.enviando ? "Registrando…" : "Registrar devolução"}</button><button class="btn sec" id="cl-al-x">Cancelar</button></div></div>`;
+  }
+  if (A.passo === "novo") {
+    const a = arma(A.armaId), ms = A.armaId ? clbManutStatus(a) : null;
+    const ats = (D2.atiradores || []).filter((x) => x.ativo !== false), q = A.busca.trim().toLowerCase();
+    const sug = q.length >= 2 && !A.atiradorId ? ats.filter((x) => x.nome.toLowerCase().includes(q) || (x.codigo_filiado || "").toLowerCase() === q || (x.cr_numero || "") === q).slice(0, 6) : [];
+    return `<div class="card" style="display:grid;gap:10px"><div class="rotulo">Novo aluguel</div>
+      <label>Arma<select id="cl-al-arma"><option value="">Escolha…</option>${livres.map((x) => `<option value="${x.id}"${x.id === A.armaId ? " selected" : ""}>${esc(x.descricao)}${x.calibre ? " · " + esc(x.calibre) : ""}</option>`).join("")}</select></label>
+      ${ms && ms.cls === "cr" ? `<div class="aviso critico"><span class="pequeno">Atenção: ${esc(ms.txt)}.</span></div>` : ""}
+      <label>Atirador (nome, CR ou código de filiado)<input id="cl-al-at" maxlength="120" value="${esc(A.atiradorId ? A.atiradorNome : A.busca)}" autocomplete="off"></label>
+      ${A.atiradorId ? `<div class="pequeno">Selecionado: <b>${esc(A.atiradorNome)}</b> · <a href="#" id="cl-al-at-x">trocar</a></div>` : sug.length ? `<div class="lista">${sug.map((x) => `<button class="linha caca-doc" data-al-at="${x.id}" style="text-align:left;width:100%"><div class="t">${esc(x.nome)}</div><div class="pequeno">${x.codigo_filiado ? "filiado " + esc(x.codigo_filiado) : ""}${x.cr_numero ? " · CR " + esc(x.cr_numero) : ""}</div></button>`).join("")}</div>` : ""}
+      <div class="rotulo" style="margin-top:4px">Vistoria na retirada</div>${clbVistHtml("cl-vs", A.vist)}
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1;min-width:140px">Valor (R$)<input id="cl-al-valor" inputmode="decimal" value="${esc(A.valor)}"></label><label style="flex:1;min-width:160px">Pagamento<select id="cl-al-pag">${CLB_PAG.map((x) => `<option${x === A.pagamento ? " selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      ${CLB.falha ? `<div class="aviso critico"><span class="pequeno">${esc(CLB.falha)}</span></div>` : ""}
+      <div style="display:flex;gap:8px"><button class="btn" id="cl-al-ok"${A.enviando ? " disabled" : ""}>${A.enviando ? "Registrando…" : "Registrar retirada"}</button><button class="btn sec" id="cl-al-x">Cancelar</button></div></div>`;
+  }
+  const H = A.hist;
+  return `<div class="card"><div class="caca-topo"><div class="rotulo">Armas alugadas agora (${abertos.length})</div><button class="btn" id="cl-al-novo" style="min-height:36px;padding:6px 12px"${livres.length ? "" : " disabled"}>+ Aluguel</button></div>
+    ${CLB.msg ? "" : livres.length ? "" : '<p class="pequeno" style="margin-top:6px">Nenhuma arma livre para aluguel. Marque "Disponível para aluguel" na arma, na aba Acervo.</p>'}
+    ${abertos.length ? `<div class="lista" style="margin-top:8px">${abertos.map((x) => `<div class="linha caca-doc"><div class="caca-topo"><div><div class="t">${esc(arma(x.arma_id).descricao)}</div><div class="pequeno">${esc(x.atirador_nome || "")} · desde ${clbHora(x.retirada_em)}${x.valor !== null && x.valor !== undefined ? " · " + clbReal(x.valor) : ""} · saída: ${esc(clbVistResumo(x.vistoria_saida))}</div></div><button class="btn" data-dv="${x.id}" style="min-height:32px;padding:4px 10px">Devolver</button></div></div>`).join("")}</div>` : '<div class="vazio" style="margin-top:8px">Nenhuma arma fora agora.</div>'}</div>
+    <div class="card" style="margin-top:14px"><div class="caca-topo"><div class="rotulo">Histórico de aluguéis</div><button class="btn sec" id="cl-al-hist" style="min-height:36px;padding:6px 12px">${CLB.dados.papel === "gestor" ? "Últimos 30 dias" : "Hoje"}</button></div>
+    ${H ? (H.length ? `<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;min-width:620px"><thead><tr><th style="text-align:left">Retirada</th><th style="text-align:left">Arma</th><th style="text-align:left">Atirador</th><th style="text-align:left">Devolução</th><th style="text-align:left">Vistorias</th><th style="text-align:right">Valor</th></tr></thead><tbody>${H.map((x) => `<tr><td>${clbHora(x.retirada_em)}</td><td>${esc(arma(x.arma_id).descricao)}</td><td>${esc(x.atirador_nome || "")}</td><td>${x.devolvido_em ? clbHora(x.devolvido_em) : '<span class="etiqueta at">fora</span>'}</td><td class="pequeno">saída: ${esc(clbVistResumo(x.vistoria_saida))}${x.vistoria_devolucao ? "<br>volta: " + esc(clbVistResumo(x.vistoria_devolucao)) : ""}${x.foto_saida ? ` <a href="#" data-arq="${esc(x.foto_saida)}">foto saída</a>` : ""}${x.foto_devolucao ? ` <a href="#" data-arq="${esc(x.foto_devolucao)}">foto volta</a>` : ""}</td><td style="text-align:right">${clbReal(x.valor)}</td></tr>`).join("")}</tbody></table></div><button class="btn sec" id="cl-al-csv" style="margin-top:8px;min-height:36px;padding:6px 12px">Planilha</button>` : '<div class="vazio" style="margin-top:8px">Nenhum aluguel no período.</div>') : ""}</div>`;
 }
 
 // ---------- vendas: fechamento por dia, caixa, produto, filiado e forma de pagamento ----------
@@ -380,7 +467,7 @@ function renderClube(c) {
   }
   if (!CLB.dados || CLB.dados.clube.id !== CLB.clubeId) { if (!CLB.carregando && !CLB.erro) clbCarregar(); c.innerHTML = topo("Clube de tiro", "Carregando…") + (CLB.erro ? `<div class="aviso critico"><span class="pequeno">${esc(CLB.erro)}</span></div><button class="btn sec" id="cl-de-novo">Tentar de novo</button>` : '<div class="card"><span class="carregando"></span>Carregando…</div>'); if (c.querySelector("#cl-de-novo")) c.querySelector("#cl-de-novo").onclick = () => { CLB.erro = ""; render(); }; return volta(); }
   const D2 = CLB.dados, g = D2.papel === "gestor";
-  const abas = [["saida", "Venda"], ["entrada", "Entrada"], ["consulta", "Consulta"], ["vendas", "Vendas"], ["estoque", "Estoque"], ["produtos", "Produtos"], ["atiradores", "Atiradores"], ["acervo", "Acervo"]].concat(g ? [["relatorio", "Relatório munição"], ["equipe", "Equipe"]] : []);
+  const abas = [["saida", "Venda"], ["entrada", "Entrada"], ["consulta", "Consulta"], ["vendas", "Vendas"], ["estoque", "Estoque" + (clbEstoqueBaixo().length ? " ⚠" : "")], ["aluguel", "Aluguel"], ["produtos", "Produtos"], ["atiradores", "Atiradores"], ["acervo", "Acervo"]].concat(g ? [["relatorio", "Relatório munição"], ["equipe", "Equipe"]] : []);
   if (!abas.some((a) => a[0] === CLB.aba)) CLB.aba = "saida";
   const seletor = CLB.lista.length > 1 || CLB.podeCriar ? `<select id="cl-sel" style="max-width:260px">${CLB.lista.map((k) => `<option value="${k.id}"${k.id === CLB.clubeId ? " selected" : ""}>${esc(k.nome)}</option>`).join("")}${CLB.podeCriar ? '<option value="__novo">+ Cadastrar outro clube</option>' : ""}</select>` : "";
   let corpo = "";
@@ -389,6 +476,7 @@ function renderClube(c) {
   else if (CLB.aba === "vendas") corpo = clbVendasHtml();
   else if (CLB.aba === "estoque") corpo = clbEstoqueHtml();
   else if (CLB.aba === "produtos") corpo = clbProdutosHtml();
+  else if (CLB.aba === "aluguel") corpo = clbAluguelHtml();
   else if (CLB.aba === "atiradores") corpo = clbAtiradoresHtml();
   else if (CLB.aba === "acervo") corpo = clbAcervoHtml();
   else if (CLB.aba === "relatorio") corpo = clbRelatorioHtml();
@@ -401,7 +489,7 @@ function renderClube(c) {
     (CLB.msg ? `<div class="aviso info" style="margin-bottom:10px"><span class="pequeno">${esc(CLB.msg)}</span></div>` : "") + corpo;
   volta();
   const q = (s) => c.querySelector(s), S = CLB.saida;
-  c.querySelectorAll("[data-cla]").forEach((b) => b.onclick = () => { clbCameraParar(); CLB.aba = b.dataset.cla; CLB.falha = ""; CLB.msg = ""; CLB.form = null; CLB.imp = null; if (CLB.aba === "saida" || CLB.aba === "entrada") { S.passo = "ler"; S.produto = null; } render(); });
+  c.querySelectorAll("[data-cla]").forEach((b) => b.onclick = () => { clbCameraParar(); CLB.aba = b.dataset.cla; CLB.falha = ""; CLB.msg = ""; CLB.form = null; CLB.imp = null; CLB.manut = null; CLB.hist = null; CLB.aluguel.passo = "lista"; CLB.aluguel.devolver = null; if (CLB.aba === "saida" || CLB.aba === "entrada") { S.passo = "ler"; S.produto = null; } render(); });
   if (q("#cl-sel")) q("#cl-sel").onchange = (e) => { if (e.target.value === "__novo") { CLB.novo = true; render(); return; } CLB.clubeId = e.target.value; guardar.set("cac_clube", CLB.clubeId); CLB.dados = null; CLB.vendas.dados = null; CLB.consulta.res = null; render(); };
   if (q("#cl-caixa")) q("#cl-caixa").onchange = () => { CLB.caixa = q("#cl-caixa").value.trim() || "Caixa 1"; guardar.set("cac_caixa", CLB.caixa); render(); };
   // leitura do código
@@ -452,7 +540,7 @@ function renderClube(c) {
   c.querySelectorAll("[data-ed-prod]").forEach((b) => b.onclick = () => { const p = D2.produtos.find((x) => x.id === b.dataset.edProd); CLB.form = { tipo: "produto", ...p }; render(); window.scrollTo(0, 0); });
   if (q("#cl-p-ok")) q("#cl-p-ok").onclick = async () => {
     const f = CLB.form, cod = f.id ? f.codigo_barras : (q("#cl-p-cod").value.trim() || "INT" + Date.now().toString().slice(-8));
-    const r = await clbApi("clube_produto_salvar", { clube_id: CLB.clubeId, codigo_barras: cod, descricao: q("#cl-p-desc").value, calibre: q("#cl-p-cal").value, unidades_caixa: q("#cl-p-un").value, categoria: q("#cl-p-cat").value, preco: q("#cl-p-preco").value, ativo: q("#cl-p-ativo").checked });
+    const r = await clbApi("clube_produto_salvar", { clube_id: CLB.clubeId, codigo_barras: cod, descricao: q("#cl-p-desc").value, calibre: q("#cl-p-cal").value, unidades_caixa: q("#cl-p-un").value, categoria: q("#cl-p-cat").value, preco: q("#cl-p-preco").value, estoque_minimo: q("#cl-p-min").value, ativo: q("#cl-p-ativo").checked });
     if (!r.ok) { CLB.msg = r.erro; render(); return; } CLB.form = null; CLB.msg = "Produto salvo."; await clbCarregar();
   };
   // atiradores
@@ -469,7 +557,46 @@ function renderClube(c) {
   // acervo
   if (q("#cl-nova-arma")) q("#cl-nova-arma").onclick = () => { CLB.form = { tipo: "arma" }; render(); };
   c.querySelectorAll("[data-ed-arma]").forEach((b) => b.onclick = () => { const a = D2.armas.find((x) => x.id === b.dataset.edArma); CLB.form = { tipo: "arma", ...a }; render(); window.scrollTo(0, 0); });
-  if (q("#cl-a-ok")) q("#cl-a-ok").onclick = async () => { const r = await clbApi("clube_arma_salvar", { clube_id: CLB.clubeId, id: CLB.form.id, descricao: q("#cl-a-desc").value, calibre: q("#cl-a-cal").value, numero_serie: q("#cl-a-serie").value, craf_validade: q("#cl-a-craf").value, observacao: q("#cl-a-obs").value }); if (!r.ok) { CLB.msg = r.erro; render(); return; } CLB.form = null; CLB.msg = ""; await clbCarregar(); };
+  if (q("#cl-a-ok")) q("#cl-a-ok").onclick = async () => { const r = await clbApi("clube_arma_salvar", { clube_id: CLB.clubeId, id: CLB.form.id, descricao: q("#cl-a-desc").value, calibre: q("#cl-a-cal").value, numero_serie: q("#cl-a-serie").value, craf_validade: q("#cl-a-craf").value, observacao: q("#cl-a-obs").value, manutencao_dias: q("#cl-a-mdias").value, para_aluguel: q("#cl-a-alug").checked, valor_aluguel: q("#cl-a-valor").value }); if (!r.ok) { CLB.msg = r.erro; render(); return; } CLB.form = null; CLB.msg = ""; await clbCarregar(); };
+  // manutenção
+  c.querySelectorAll("[data-mn]").forEach((b) => b.onclick = () => { const a = D2.armas.find((x) => x.id === b.dataset.mn); CLB.hist = null; CLB.manut = { armaId: a.id, arma: a.descricao, data: clbHoje() }; CLB.falha = ""; render(); window.scrollTo(0, 0); });
+  if (q("#cl-mn-x")) q("#cl-mn-x").onclick = () => { CLB.manut = null; CLB.falha = ""; render(); };
+  if (q("#cl-mn-ok")) q("#cl-mn-ok").onclick = async () => {
+    const M = CLB.manut; let arq = null;
+    try { arq = await clbArquivoDataUrl(q("#cl-mn-arq").files[0]); } catch (e) { CLB.falha = e.message || "Arquivo inválido."; render(); return; }
+    const dados = { clube_id: CLB.clubeId, arma_id: M.armaId, data: q("#cl-mn-data").value, tipo: q("#cl-mn-tipo").value, descricao: q("#cl-mn-desc").value, responsavel: q("#cl-mn-resp").value, arquivo: arq };
+    M.enviando = true; render(); const r = await clbApi("clube_manutencao_salvar", dados); M.enviando = false;
+    if (!r.ok) { CLB.falha = r.erro; render(); return; } CLB.manut = null; CLB.falha = ""; CLB.msg = "Manutenção registrada."; await clbCarregar();
+  };
+  c.querySelectorAll("[data-hi]").forEach((b) => b.onclick = async () => { const a = D2.armas.find((x) => x.id === b.dataset.hi); CLB.manut = null; CLB.hist = { arma: a.descricao, lista: null }; render(); window.scrollTo(0, 0); const r = await clbApi("clube_manutencoes", { clube_id: CLB.clubeId, arma_id: a.id }); if (CLB.hist) { CLB.hist.lista = r.ok ? r.manutencoes : []; render(); } });
+  if (q("#cl-hi-x")) q("#cl-hi-x").onclick = () => { CLB.hist = null; render(); };
+  // aluguel
+  const AL = CLB.aluguel;
+  const alLer = () => { if (q("#cl-al-arma")) AL.armaId = q("#cl-al-arma").value; if (q("#cl-al-at") && !AL.atiradorId) AL.busca = q("#cl-al-at").value; if (q("#cl-al-valor")) AL.valor = q("#cl-al-valor").value; if (q("#cl-al-pag")) AL.pagamento = q("#cl-al-pag").value; if (q("#cl-vs-limpa")) AL.vist = clbVistLer(c, "cl-vs"); if (q("#cl-vd-limpa")) AL.vist = clbVistLer(c, "cl-vd"); };
+  if (q("#cl-al-novo")) q("#cl-al-novo").onclick = () => { Object.assign(AL, { passo: "novo", armaId: "", atiradorId: "", atiradorNome: "", busca: "", vist: { funcionamento: true, sem_avarias: true, limpa: true, acessorios: true }, valor: "", pagamento: "Pix" }); CLB.falha = ""; render(); };
+  if (q("#cl-al-x")) q("#cl-al-x").onclick = () => { AL.passo = "lista"; AL.devolver = null; CLB.falha = ""; render(); };
+  if (q("#cl-al-arma")) q("#cl-al-arma").onchange = () => { alLer(); const a = D2.armas.find((x) => x.id === AL.armaId); if (a && a.valor_aluguel !== null && a.valor_aluguel !== undefined && !AL.valor) AL.valor = String(a.valor_aluguel).replace(".", ","); render(); };
+  if (q("#cl-al-at")) { const a = q("#cl-al-at"); a.oninput = () => { if (AL.atiradorId) return; const pos = a.selectionStart; alLer(); render(); const n = c.querySelector("#cl-al-at"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }; }
+  c.querySelectorAll("[data-al-at]").forEach((b) => b.onclick = () => { alLer(); const a = D2.atiradores.find((x) => x.id === b.dataset.alAt); AL.atiradorId = a.id; AL.atiradorNome = a.nome; render(); });
+  if (q("#cl-al-at-x")) q("#cl-al-at-x").onclick = (e) => { e.preventDefault(); alLer(); AL.atiradorId = ""; AL.atiradorNome = ""; AL.busca = ""; render(); };
+  if (q("#cl-al-ok")) q("#cl-al-ok").onclick = async () => {
+    alLer(); if (!AL.armaId) { CLB.falha = "Escolha a arma."; render(); return; }
+    if (!AL.atiradorId && AL.busca.trim().length < 3) { CLB.falha = "Informe o atirador."; render(); return; }
+    let foto = null; try { foto = await clbArquivoDataUrl(q("#cl-vs-foto").files[0]); } catch (e) { CLB.falha = e.message; render(); return; }
+    AL.enviando = true; CLB.falha = ""; render();
+    const r = await clbApi("clube_aluguel_abrir", { clube_id: CLB.clubeId, arma_id: AL.armaId, atirador_id: AL.atiradorId || undefined, atirador_nome: AL.atiradorId ? undefined : AL.busca, vistoria: AL.vist, foto, valor: AL.valor === "" ? undefined : clbNum(AL.valor), forma_pagamento: AL.pagamento, caixa: CLB.caixa });
+    AL.enviando = false; if (!r.ok) { CLB.falha = r.erro; render(); return; }
+    AL.passo = "lista"; CLB.msg = "Retirada registrada" + (r.atirador_nome ? " com " + r.atirador_nome : "") + "."; await clbCarregar();
+  };
+  c.querySelectorAll("[data-dv]").forEach((b) => b.onclick = () => { AL.devolver = b.dataset.dv; AL.vist = { funcionamento: true, sem_avarias: true, limpa: true, acessorios: true }; CLB.falha = ""; render(); });
+  if (q("#cl-dv-ok")) q("#cl-dv-ok").onclick = async () => {
+    alLer(); let foto = null; try { foto = await clbArquivoDataUrl(q("#cl-vd-foto").files[0]); } catch (e) { CLB.falha = e.message; render(); return; }
+    AL.enviando = true; render(); const r = await clbApi("clube_aluguel_devolver", { clube_id: CLB.clubeId, id: AL.devolver, vistoria: AL.vist, foto }); AL.enviando = false;
+    if (!r.ok) { CLB.falha = r.erro; render(); return; } AL.devolver = null; CLB.msg = r.avaria ? "Devolução registrada COM AVARIA. Registre a manutenção na aba Acervo." : "Devolução registrada."; await clbCarregar();
+  };
+  if (q("#cl-al-hist")) q("#cl-al-hist").onclick = async () => { const ate = clbHoje(), de = D2.papel === "gestor" ? clbDia(new Date(Date.now() - 30 * 864e5).toISOString()) : ate; const r = await clbApi("clube_alugueis", { clube_id: CLB.clubeId, de, ate }); if (r.ok) AL.hist = r.alugueis; else CLB.falha = r.erro; render(); };
+  if (q("#cl-al-csv")) q("#cl-al-csv").onclick = () => { const arma = (id) => (D2.armas.find((x) => x.id === id) || {}).descricao || ""; clbBaixar("alugueis-" + clbHoje() + ".csv", [["Retirada", "Arma", "Atirador", "Devolução", "Vistoria saída", "Vistoria devolução", "Valor (R$)", "Pagamento", "Caixa"]].concat(AL.hist.map((x) => [clbHora(x.retirada_em), arma(x.arma_id), x.atirador_nome || "", x.devolvido_em ? clbHora(x.devolvido_em) : "fora", clbVistResumo(x.vistoria_saida), clbVistResumo(x.vistoria_devolucao), clbN2(x.valor), x.forma_pagamento || "", x.caixa || ""]))); };
+  c.querySelectorAll("[data-arq]").forEach((b) => b.onclick = async (e) => { e.preventDefault(); const w = window.open("", "_blank"); const r = await clbApi("clube_arquivo", { clube_id: CLB.clubeId, path: b.dataset.arq }); const u = r.link || r.url; if (r.ok && u && w) w.location = u; else if (w) w.close(); });
   // relatório de munição
   if (q("#cl-r-ok")) q("#cl-r-ok").onclick = async () => { const R = CLB.rel; R.de = q("#cl-r-de").value; R.ate = q("#cl-r-ate").value; R.gerando = true; CLB.falha = ""; render(); const r = await clbApi("clube_relatorio", { clube_id: CLB.clubeId, de: R.de, ate: R.ate }); R.gerando = false; if (r.ok) R.dados = r; else CLB.falha = r.erro; render(); };
   if (q("#cl-r-pdf")) q("#cl-r-pdf").onclick = () => clbRelPdf(CLB.rel.dados);
