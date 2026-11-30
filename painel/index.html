@@ -565,10 +565,14 @@ const ICON = {
   documentos: '<path d="M6 3h9l4 4v14H6zM15 3v4h4"/>',
   balistica: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  clube: '<path d="M3 10l9-6 9 6M5 10v10h14V10M9 20v-6h6v6"/>',
 };
 const MENU = [["painel", "Início", "Início"], ["documentos", "Documentos", "Docs"], ["balistica", "Balística", "Balística"], ["caderneta", "Caderneta", "Caderneta"], ["caca", "Manejo de javali", "Manejo"], ["conta", "Conta", "Conta"]];
 function montarMenu() {
-  $("#menu").innerHTML = MENU.map(([k, t, curto]) => `<button data-t="${k}" class="${k === tela ? "ativo" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICON[k]}</svg><span class="nl">${t}</span><span class="nc">${curto}</span></button>`).join("");
+  // botão "Clube" no menu para gestor/operador de clube e administradores (30/11/2026)
+  const temClube = (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) || (D && D.assinante && D.assinante.admin);
+  const itens = temClube ? MENU.flatMap((m) => m[0] === "conta" ? [["clube", "Clube de tiro", "Clube"], m] : [m]) : MENU;
+  $("#menu").innerHTML = itens.map(([k, t, curto]) => `<button data-t="${k}" class="${k === tela ? "ativo" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICON[k]}</svg><span class="nl">${t}</span><span class="nc">${curto}</span></button>`).join("");
   $("#menu").querySelectorAll("button").forEach((b) => b.onclick = () => irPara(b.dataset.t, ""));
 }
 
