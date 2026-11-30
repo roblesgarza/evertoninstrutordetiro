@@ -207,7 +207,7 @@ function clbSaidaHtml() {
     <div id="cl-cam"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input id="cl-codigo" placeholder="Código de barras" style="flex:1" autocomplete="off"><button class="btn sec" id="cl-buscar">OK</button></div>
     <button class="btn" id="cl-abrir-cam" style="margin-top:10px;width:100%">Abrir câmera</button>
-    ${(() => { const ps = ((CLB.dados && CLB.dados.produtos) || []).filter((x) => x.ativo !== false); return ps.length ? `<div class="pequeno" style="margin-top:12px">Ou escolha o produto:</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${ps.map((x) => `<button class="btn sec" data-escolher="${esc(x.codigo_barras)}" style="min-height:34px;padding:4px 10px">${esc(x.descricao.replace(/^Munição /, ""))}</button>`).join("")}</div>` : ""; })()}
+    ${(() => { const ps = ((CLB.dados && CLB.dados.produtos) || []).filter((x) => x.ativo !== false && x.categoria !== "municao"); return ps.length ? `<div class="pequeno" style="margin-top:12px">Munição: leia sempre a caixa (o lote vai para o relatório). Outros produtos — escolha:</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${ps.map((x) => `<button class="btn sec" data-escolher="${esc(x.codigo_barras)}" style="min-height:34px;padding:4px 10px">${esc(x.descricao.replace(/^Munição /, ""))}</button>`).join("")}</div>` : ""; })()}
     ${CLB.falha ? `<div class="aviso critico" style="margin-top:10px"><span class="pequeno">${esc(CLB.falha)}</span></div>` : ""}</div>`;
 }
 
