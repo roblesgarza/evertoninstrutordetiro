@@ -211,10 +211,43 @@ function clbProdutosHtml() {
     ${ps.length ? `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left">Produto</th><th style="text-align:left">Tipo</th><th style="text-align:right">Preço</th><th></th></tr></thead><tbody>${ps.map((p) => `<tr${p.ativo === false ? ' style="opacity:.5"' : ""}><td>${esc(p.descricao)}<div class="pequeno">${esc(p.codigo_barras)}${p.calibre ? " · " + esc(p.calibre) : ""}</div></td><td>${esc(CLB_CAT[p.categoria || "municao"] || "")}</td><td style="text-align:right">${clbReal(p.preco)}</td><td style="text-align:right">${g ? `<button class="btn sec" data-ed-prod="${p.id}" style="min-height:32px;padding:4px 10px">Editar</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<div class="vazio" style="margin-top:10px">Nenhum produto ainda. Ao ler um código novo na venda ou na entrada, o cadastro é pedido na hora.</div>'}</div>`;
 }
 
+// importação de atiradores por planilha (CSV do Excel/Google Planilhas): nome, código de filiado, CR, validade do CR, WhatsApp
+const clbSemAc = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+function clbCsvLinhas(txt) {
+  txt = String(txt || "").replace(/^﻿/, "");
+  const prim = txt.split(/\r?\n/)[0] || "", sep = (prim.match(/;/g) || []).length >= (prim.match(/,/g) || []).length ? ";" : (prim.includes("\t") ? "\t" : ",");
+  const out = []; let lin = [], campo = "", aspas = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (aspas) { if (ch === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += ch; continue; }
+    if (ch === '"') aspas = true; else if (ch === sep) { lin.push(campo); campo = ""; } else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; lin.push(campo); out.push(lin); lin = []; campo = ""; } else campo += ch;
+  }
+  if (campo !== "" || lin.length) { lin.push(campo); out.push(lin); }
+  return out.filter((l) => l.some((c) => String(c).trim() !== ""));
+}
+function clbCsvAtiradores(txt) {
+  const L = clbCsvLinhas(txt); if (L.length < 2) return { itens: [], colunas: [] };
+  const cab = L[0].map(clbSemAc);
+  const acha = (...ns) => cab.findIndex((c) => ns.some((n) => c === n || c.includes(n)));
+  const iNome = acha("nome"), iFil = acha("filiado", "matricula", "codigo", "carteirinha", "associado"), iCr = acha("numero do cr", "n cr", "cr numero", "cr"), iVal = acha("validade", "vencimento"), iW = acha("whatsapp", "celular", "telefone", "fone");
+  const data = (v) => { v = String(v || "").trim(); let m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/); if (m) { const a = m[3].length === 2 ? "20" + m[3] : m[3]; return a + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); } m = v.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ""; };
+  const pega = (l, i) => (i >= 0 ? String(l[i] || "").trim() : "");
+  const itens = L.slice(1).map((l) => ({ nome: pega(l, iNome), codigo_filiado: pega(l, iFil), cr_numero: pega(l, iCr), cr_validade: data(pega(l, iVal)), whatsapp: pega(l, iW) })).filter((x) => x.nome.length >= 3);
+  return { itens, colunas: [["nome", iNome], ["código de filiado", iFil], ["CR", iCr], ["validade do CR", iVal], ["WhatsApp", iW]].filter((c) => c[1] >= 0).map((c) => c[0]) };
+}
+function clbModeloCsv() { clbBaixar("modelo-atiradores.csv", [["Nome", "Código de filiado", "Número do CR", "Validade do CR", "WhatsApp"], ["Fulano de Tal", "1234", "000123456", "31/12/2027", "(17) 99999-9999"]]); }
+
 function clbAtiradoresHtml() {
   const D2 = CLB.dados, f = CLB.form && CLB.form.tipo === "atirador" ? CLB.form : null;
-  return `<div class="card"><div class="caca-topo"><div class="rotulo">Atiradores do clube (${(D2.atiradores || []).length})</div><div style="display:flex;gap:6px;flex-wrap:wrap">${D2.papel === "gestor" ? '<button class="btn sec" id="cl-importar" style="min-height:36px;padding:6px 12px">Puxar do Ática</button>' : ""}<button class="btn sec" id="cl-novo-at" style="min-height:36px;padding:6px 12px">+ Atirador</button></div></div>
+  return `<div class="card"><div class="caca-topo"><div class="rotulo">Atiradores do clube (${(D2.atiradores || []).length})</div><div style="display:flex;gap:6px;flex-wrap:wrap">${D2.papel === "gestor" ? '<button class="btn sec" id="cl-importar" style="min-height:36px;padding:6px 12px">Puxar do Ática</button><button class="btn sec" id="cl-imp-plan" style="min-height:36px;padding:6px 12px">Importar planilha</button>' : ""}<button class="btn sec" id="cl-novo-at" style="min-height:36px;padding:6px 12px">+ Atirador</button></div></div>
     <p class="pequeno" style="margin:6px 0 0">"Puxar do Ática" traz os assinantes que informaram este clube na ficha. O código de filiado é o da carteirinha do clube (pode ter código de barras ou QR).</p>
+    ${CLB.imp ? `<div class="card" style="margin-top:10px"><div class="rotulo">Importar atiradores por planilha</div>
+      <p class="pequeno" style="margin:6px 0 8px">Salve a planilha do clube como CSV (no Excel: Arquivo › Salvar como › CSV) com as colunas Nome, Código de filiado, Número do CR, Validade do CR e WhatsApp. Quem já existe (mesmo código, CR ou nome) é atualizado; quem tem conta no Ática pelo WhatsApp fica ligado ao Ática. <a href="#" id="cl-imp-modelo">Baixar modelo</a></p>
+      <input type="file" id="cl-imp-arq" accept=".csv,text/csv,.txt">
+      ${CLB.imp.itens ? `<div class="pequeno" style="margin-top:8px">${CLB.imp.itens.length} atirador(es) lido(s) · colunas reconhecidas: ${esc(CLB.imp.colunas.join(", ") || "nenhuma")}</div>
+        ${CLB.imp.itens.length ? `<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;min-width:460px"><tbody>${CLB.imp.itens.slice(0, 5).map((x) => `<tr><td>${esc(x.nome)}</td><td>${esc(x.codigo_filiado)}</td><td>${esc(x.cr_numero)}</td><td>${x.cr_validade ? br(x.cr_validade) : ""}</td><td>${esc(x.whatsapp)}</td></tr>`).join("")}</tbody></table></div>${CLB.imp.itens.length > 5 ? `<div class="pequeno">… e mais ${CLB.imp.itens.length - 5}.</div>` : ""}` : ""}` : ""}
+      ${CLB.imp.res ? `<div class="aviso info" style="margin-top:8px"><span class="pequeno">Importação concluída: ${CLB.imp.res.novos} novo(s), ${CLB.imp.res.atualizados} atualizado(s), ${CLB.imp.res.ligados_atica} ligado(s) ao Ática.</span></div>` : ""}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${CLB.imp.itens && CLB.imp.itens.length && !CLB.imp.res ? `<button class="btn" id="cl-imp-ok"${CLB.imp.enviando ? " disabled" : ""}>${CLB.imp.enviando ? "Importando…" : "Importar " + CLB.imp.itens.length}</button>` : ""}<button class="btn sec" id="cl-imp-x">Fechar</button></div></div>` : ""}
     ${f ? `<div style="display:grid;gap:10px;margin-top:10px"><label>Nome<input id="cl-f-nome" maxlength="120" value="${esc(f.nome || "")}"></label>
       <label>Código de filiado<input id="cl-f-fil" maxlength="40" autocapitalize="characters" value="${esc(f.codigo_filiado || "")}"></label>
       <label>Número do CR<input id="cl-f-cr" maxlength="40" value="${esc(f.cr_numero || "")}"></label>
@@ -368,7 +401,7 @@ function renderClube(c) {
     (CLB.msg ? `<div class="aviso info" style="margin-bottom:10px"><span class="pequeno">${esc(CLB.msg)}</span></div>` : "") + corpo;
   volta();
   const q = (s) => c.querySelector(s), S = CLB.saida;
-  c.querySelectorAll("[data-cla]").forEach((b) => b.onclick = () => { clbCameraParar(); CLB.aba = b.dataset.cla; CLB.falha = ""; CLB.msg = ""; CLB.form = null; if (CLB.aba === "saida" || CLB.aba === "entrada") { S.passo = "ler"; S.produto = null; } render(); });
+  c.querySelectorAll("[data-cla]").forEach((b) => b.onclick = () => { clbCameraParar(); CLB.aba = b.dataset.cla; CLB.falha = ""; CLB.msg = ""; CLB.form = null; CLB.imp = null; if (CLB.aba === "saida" || CLB.aba === "entrada") { S.passo = "ler"; S.produto = null; } render(); });
   if (q("#cl-sel")) q("#cl-sel").onchange = (e) => { if (e.target.value === "__novo") { CLB.novo = true; render(); return; } CLB.clubeId = e.target.value; guardar.set("cac_clube", CLB.clubeId); CLB.dados = null; CLB.vendas.dados = null; CLB.consulta.res = null; render(); };
   if (q("#cl-caixa")) q("#cl-caixa").onchange = () => { CLB.caixa = q("#cl-caixa").value.trim() || "Caixa 1"; guardar.set("cac_caixa", CLB.caixa); render(); };
   // leitura do código
@@ -427,6 +460,11 @@ function renderClube(c) {
   c.querySelectorAll("[data-ed-at]").forEach((b) => b.onclick = () => { const a = D2.atiradores.find((x) => x.id === b.dataset.edAt); CLB.form = { tipo: "atirador", ...a }; render(); window.scrollTo(0, 0); });
   if (q("#cl-f-x")) q("#cl-f-x").onclick = () => { CLB.form = null; render(); };
   if (q("#cl-f-ok")) q("#cl-f-ok").onclick = async () => { const r = await clbApi("clube_atirador_salvar", { clube_id: CLB.clubeId, id: CLB.form.id, nome: q("#cl-f-nome").value, whatsapp: q("#cl-f-wpp").value, codigo_filiado: q("#cl-f-fil").value, cr_numero: q("#cl-f-cr").value, cr_validade: q("#cl-f-crv").value, ativo: CLB.form.ativo }); if (!r.ok) { CLB.msg = r.erro; render(); return; } CLB.form = null; CLB.msg = ""; await clbCarregar(); };
+  if (q("#cl-imp-plan")) q("#cl-imp-plan").onclick = () => { CLB.imp = {}; render(); };
+  if (q("#cl-imp-x")) q("#cl-imp-x").onclick = () => { const fez = CLB.imp && CLB.imp.res; CLB.imp = null; if (fez) clbCarregar(); render(); };
+  if (q("#cl-imp-modelo")) q("#cl-imp-modelo").onclick = (e) => { e.preventDefault(); clbModeloCsv(); };
+  if (q("#cl-imp-arq")) q("#cl-imp-arq").onchange = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; let t = await f.text(); if (/\ufffd/.test(t)) { try { t = new TextDecoder("windows-1252").decode(await f.arrayBuffer()); } catch (x) {} } const r = clbCsvAtiradores(t); CLB.imp = { itens: r.itens, colunas: r.colunas }; render(); };
+  if (q("#cl-imp-ok")) q("#cl-imp-ok").onclick = async () => { const I = CLB.imp; I.enviando = true; render(); const r = await clbApi("clube_atiradores_importar", { clube_id: CLB.clubeId, itens: I.itens }); I.enviando = false; if (r.ok) { I.res = r; await clbCarregar(); } else CLB.msg = r.erro; render(); };
   if (q("#cl-importar")) q("#cl-importar").onclick = async () => { const r = await clbApi("clube_importar_atica", { clube_id: CLB.clubeId }); CLB.msg = r.ok ? `${r.importados} atirador(es) trazido(s) do Ática (${r.encontrados} assinante(s) informam este clube).` : r.erro; await clbCarregar(); };
   // acervo
   if (q("#cl-nova-arma")) q("#cl-nova-arma").onclick = () => { CLB.form = { tipo: "arma" }; render(); };
