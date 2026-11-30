@@ -168,7 +168,8 @@ function clbSaidaHtml() {
   }
   if (S.passo === "novo") {
     const n = S.novoProd, mun = n.categoria === "municao";
-    return `<div class="card"><div class="rotulo">Código novo: ${esc(n.codigo)}</div><p class="pequeno">Esse produto ainda não está cadastrado no clube. Cadastre uma vez e as próximas leituras já reconhecem.</p>
+    return `<div class="card"><div class="rotulo">Código novo: ${esc(n.codigo)}</div><p class="pequeno">Esse código ainda não está no clube.</p>
+      ${(() => { const semCod = (CLB.dados.produtos || []).filter((x) => x.ativo !== false && String(x.codigo_barras || "").startsWith("INT")); return semCod.length ? `<div class="card" style="margin-top:10px"><div class="rotulo">É um destes produtos já cadastrados?</div><p class="pequeno">Ligue este código ao produto uma vez e as próximas leituras já reconhecem.</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select id="cl-vinc-prod" style="flex:1;min-width:200px">${semCod.map((x) => `<option value="${x.id}">${esc(x.descricao)}</option>`).join("")}</select><button class="btn" id="cl-vinc-ok">Ligar código</button></div></div><div class="pequeno" style="margin-top:10px">Ou cadastre como produto novo:</div>` : ""; })()}
       <div style="display:grid;gap:10px;margin-top:10px">
         <label>Tipo<select id="cl-np-cat">${Object.entries(CLB_CAT).map(([k, t]) => `<option value="${k}"${k === n.categoria ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label>Descrição<input id="cl-np-desc" maxlength="120" placeholder="${mun ? "Ex.: 9mm Luger 124gr ETPP" : "Ex.: Protetor auricular"}" value="${esc(n.descricao)}"></label>
@@ -206,6 +207,7 @@ function clbSaidaHtml() {
     <div id="cl-cam"></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input id="cl-codigo" placeholder="Código de barras" style="flex:1" autocomplete="off"><button class="btn sec" id="cl-buscar">OK</button></div>
     <button class="btn" id="cl-abrir-cam" style="margin-top:10px;width:100%">Abrir câmera</button>
+    ${(() => { const ps = ((CLB.dados && CLB.dados.produtos) || []).filter((x) => x.ativo !== false); return ps.length ? `<div class="pequeno" style="margin-top:12px">Ou escolha o produto:</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${ps.map((x) => `<button class="btn sec" data-escolher="${esc(x.codigo_barras)}" style="min-height:34px;padding:4px 10px">${esc(x.descricao.replace(/^Munição /, ""))}</button>`).join("")}</div>` : ""; })()}
     ${CLB.falha ? `<div class="aviso critico" style="margin-top:10px"><span class="pequeno">${esc(CLB.falha)}</span></div>` : ""}</div>`;
 }
 
@@ -498,6 +500,8 @@ function renderClube(c) {
   if (q("#cl-codigo")) { const inp = q("#cl-codigo"); setTimeout(() => { try { inp.focus(); } catch (e) {} }, 50); inp.onkeydown = (e) => { if (e.key === "Enter") clbLerCodigo(inp.value); }; q("#cl-buscar").onclick = () => clbLerCodigo(inp.value); }
   if (q("#cl-cancela")) q("#cl-cancela").onclick = () => { clbCameraParar(); S.passo = "ler"; S.produto = null; S.atiradorId = ""; S.atInfo = null; S.busca = ""; CLB.falha = ""; render(); };
   if (q("#cl-np-cat")) q("#cl-np-cat").onchange = () => { const n = S.novoProd; n.descricao = q("#cl-np-desc").value; n.preco = q("#cl-np-preco").value; n.categoria = q("#cl-np-cat").value; n.un = n.categoria === "municao" ? 50 : 1; render(); };
+  c.querySelectorAll("[data-escolher]").forEach((b) => b.onclick = () => clbLerCodigo(b.dataset.escolher));
+  if (q("#cl-vinc-ok")) q("#cl-vinc-ok").onclick = async () => { const n = S.novoProd; const r = await clbApi("clube_produto_vincular", { clube_id: CLB.clubeId, id: q("#cl-vinc-prod").value, codigo_barras: n.codigo }); if (!r.ok) { CLB.falha = r.erro; render(); return; } await clbCarregar(); const lote = n.lote; await clbLerCodigo(n.codigo); if (lote) { S.lote = lote; render(); } };
   if (q("#cl-np-ok")) q("#cl-np-ok").onclick = async () => { const n = S.novoProd; n.descricao = q("#cl-np-desc").value; n.calibre = q("#cl-np-cal") ? q("#cl-np-cal").value : ""; n.un = q("#cl-np-un").value; n.preco = q("#cl-np-preco").value; const r = await clbApi("clube_produto_salvar", { clube_id: CLB.clubeId, codigo_barras: n.codigo, descricao: n.descricao, calibre: n.calibre, unidades_caixa: n.un, categoria: n.categoria, preco: n.preco }); if (!r.ok) { CLB.falha = r.erro; render(); return; } await clbCarregar(); const lote = n.lote; await clbLerCodigo(n.codigo); if (lote) { S.lote = lote; render(); } };
   const lerCampos = () => { if (q("#cl-lote")) S.lote = q("#cl-lote").value.trim().toUpperCase(); if (q("#cl-cx")) S.caixas = Math.max(1, parseInt(q("#cl-cx").value, 10) || 1); if (q("#cl-at") && !S.atiradorId) S.busca = q("#cl-at").value; if (q("#cl-preco")) S.preco = q("#cl-preco").value; if (q("#cl-pag")) S.pagamento = q("#cl-pag").value; };
   if (q("#cl-menos")) { q("#cl-menos").onclick = () => { lerCampos(); S.caixas = Math.max(1, S.caixas - 1); render(); }; q("#cl-mais").onclick = () => { lerCampos(); S.caixas += 1; render(); }; q("#cl-cx").onchange = () => { lerCampos(); render(); }; }
