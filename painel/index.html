@@ -3181,6 +3181,7 @@ function renderConquistas(c) {
     <p class="pequeno" style="margin-top:14px">As medalhas são calculadas neste aparelho, com os seus dados do app. Só você vê.${DSF.carregando ? " Carregando os desafios…" : ""}</p>`;
 }
 // ---------- área do despachante ----------
+let DLS = { dados: null, carregando: false, busca: "", pagina: 0, abrir: false };
 let DSP = { meu: null, painel: null, adm: null, aba: "", carregando: false, erro: "", aviso: "", falha: "", form: null, ocupado: false };
 const dspBrl = (n) => n == null ? "—" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const DSP_ST = { aberto: ["Em preparo", "at"], aguardando_cliente: ["Aguardando o cliente", "cr"], protocolado: ["Protocolado", "ok"], deferido: ["Deferido", "ok"], indeferido: ["Indeferido", "cr"], concluido: ["Concluído", "ok"], cancelado: ["Cancelado", ""] };
@@ -3261,6 +3262,65 @@ function dspCliente() {
           <div class="caca-envia"><button class="btn" id="dc-enviar">Enviar cadastro</button><button class="btn sec" data-dfechar="1">Cancelar</button></div>`
       : `<p class="pequeno" style="margin:10px 0">${sou ? "Seu cadastro foi enviado e está em análise. Você recebe um aviso quando for aprovado." : "Despachantes acompanham documentos e processos dos clientes; instrutores guardam e entregam os laudos práticos. O cadastro passa por aprovação."}</p><button class="btn sec" id="dc-abrir">${sou ? "Corrigir cadastro" : "Quero me cadastrar"}</button>`}</div>`;
 }
+// ---------- lista do despachante (clientes sem convite) ----------
+function confirmarDl(b) { if (b.dataset.conf === "1") return true; b.dataset.conf = "1"; b.textContent = "Tocar de novo para excluir"; setTimeout(() => { if (b.isConnected) { b.dataset.conf = ""; b.textContent = "Excluir"; } }, 4000); return false; }
+async function dlCarregar() {
+  DLS.carregando = true; let r = null;
+  try { r = await api("desp_contatos_listar", { busca: DLS.busca, pagina: DLS.pagina }); } catch (e) {}
+  DLS.carregando = false; DLS.dados = r && r.ok ? r : { ok: false, erro: (r && r.erro) || "Não carregou agora.", contatos: [] };
+  const el = document.getElementById("dl-card"); if (el && tela === "desp") el.outerHTML = dlCard();
+}
+function dlParse(txt) {
+  const out = [];
+  String(txt || "").split(/\r?\n/).forEach((ln) => {
+    const l = ln.replace(/"/g, "").trim(); if (!l) return;
+    const partes = l.split(/[;\t|]|,(?=\s*[+(]?\d)/).map((x) => x.replace(/^"|"$/g, "").trim()).filter(Boolean);
+    let fone = "", nome = [];
+    partes.forEach((x) => { const d = x.replace(/\D/g, ""); if (!fone && d.length >= 10 && d.length <= 13 && /^[\d\s()+.-]+$/.test(x)) fone = x; else if (/[a-zA-ZÀ-ú]/.test(x)) nome.push(x); });
+    if (!fone && !nome.length) return;
+    if (!fone && /^(nome|cliente)/i.test(l)) return;
+    out.push({ nome: nome.join(" ").slice(0, 80), whatsapp: fone });
+  });
+  return out;
+}
+function dlCard() {
+  const L = DLS.dados;
+  if (!L && !DLS.carregando) { DLS.carregando = true; setTimeout(dlCarregar, 0); }
+  const pag = L && L.ok ? L : null;
+  const fone = (w) => { const d = String(w || "").replace(/\D/g, "").replace(/^55/, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d; };
+  const lista = !pag ? `<div class="pequeno" style="margin-top:10px">${L && !L.ok ? esc(L.erro) : '<span class="carregando"></span>Carregando…'}</div>`
+    : pag.total ? `<div class="caca-campos"><label>Buscar por nome ou WhatsApp<input id="dl-busca" maxlength="40" value="${esc(DLS.busca)}"></label></div><div class="acoes" style="margin-top:6px"><button class="btn sec dsp-mini" id="dl-buscar">Buscar</button></div>
+      <div class="lista" style="margin-top:10px">${pag.contatos.map((x) => `<div class="linha caca-doc"><div class="caca-topo"><div><div class="t">${esc(x.nome)}</div><div class="pequeno">${esc(fone(x.whatsapp))}${x.convidado_em ? ' · <span class="etiqueta ok">convidado em ' + br(String(x.convidado_em).slice(0, 10)) + "</span>" : ""}</div></div>
+        <span>${x.convidado_em ? "" : `<button class="btn sec dsp-mini" data-dlconv="${x.id}">Convidar</button> `}<button class="btn sec dsp-mini" data-dlexc="${x.id}">Excluir</button></span></div></div>`).join("") || '<div class="pequeno">Nenhum cliente encontrado nessa busca.</div>'}</div>
+      ${pag.achados > pag.por ? `<div class="acoes" style="margin-top:10px">${pag.pagina > 0 ? '<button class="btn sec dsp-mini" data-dlpag="-1">‹ Anteriores</button>' : ""}<span class="pequeno">Página ${pag.pagina + 1} de ${Math.ceil(pag.achados / pag.por)}</span>${(pag.pagina + 1) * pag.por < pag.achados ? '<button class="btn sec dsp-mini" data-dlpag="1">Próximos ›</button>' : ""}</div>` : ""}`
+    : '<div class="vazio" style="margin-top:10px">Sua lista está vazia. Importe a planilha dos seus clientes abaixo.</div>';
+  return `<div class="card" id="dl-card" style="margin-top:14px"><div class="rotulo">Minha lista de clientes (sem convite)</div>
+    ${pag ? `<div class="dados-caca"><div><span>Na lista</span><b>${pag.total}</b></div><div><span>Já convidados</span><b>${pag.convidados}</b></div></div>` : ""}
+    <p class="pequeno" style="margin:10px 0 0">Clientes que você guardou só com nome e WhatsApp. Eles <b>não recebem nenhuma mensagem</b> do Ática até você tocar em Convidar. Só você vê esta lista.</p>
+    ${lista}
+    ${DLS.abrir ? `<div class="dsp-editor" style="margin-top:12px"><div class="pequeno">Cole a lista abaixo, um cliente por linha, com nome e WhatsApp (ex.: <i>João da Silva; 17 99999-0000</i>), ou escolha um arquivo CSV/TXT. Planilha do Excel: salve como CSV antes. Linhas repetidas ou sem WhatsApp válido são ignoradas.</div>
+        <textarea id="dl-txt" rows="7" style="width:100%;margin-top:8px" placeholder="Nome; WhatsApp"></textarea>
+        <div class="caca-envia"><button class="btn sec" id="dl-arq-bt">Escolher arquivo CSV/TXT</button><button class="btn" id="dl-imp">Importar</button><button class="btn sec" id="dl-fechar">Fechar</button></div>
+        <input type="file" id="dl-arq" accept=".csv,.txt,text/csv,text/plain" hidden></div>`
+      : '<div class="acoes" style="margin-top:12px"><button class="btn sec" id="dl-abrir">Importar lista de clientes</button></div>'}</div>`;
+}
+async function dlImportar(c, texto) {
+  const itens = dlParse(texto);
+  if (!itens.length) { DSP.falha = "Não encontrei nenhum cliente com nome e WhatsApp nessa lista."; return render(); }
+  const prog = (h) => { const x = c.querySelector("#dp-msg"); if (x) x.innerHTML = '<div class="card"><span class="carregando"></span>' + h + "</div>"; };
+  DSP.ocupado = true; window.scrollTo(0, 0);
+  let novos = 0, rep = 0, inv = 0, falhou = ""; const ruins = [];
+  for (let i = 0; i < itens.length; i += 400) {
+    prog(`Importando ${Math.min(i + 400, itens.length)} de ${itens.length}… Não feche esta tela.`);
+    let r = null; try { r = await api("desp_contatos_importar", { itens: itens.slice(i, i + 400) }); } catch (e) {}
+    if (!r || !r.ok) { falhou = (r && r.erro) || "sem conexão"; break; }
+    novos += r.novos || 0; rep += r.repetidos || 0; inv += r.n_invalidos || 0; (r.invalidos || []).forEach((x) => ruins.length < 15 && ruins.push(x));
+  }
+  DSP.ocupado = false; DLS.abrir = false; DLS.pagina = 0; DLS.busca = "";
+  DSP.aviso = `${novos} cliente(s) novo(s) na sua lista` + (rep ? `, ${rep} já estava(m) nela` : "") + (inv ? `, ${inv} linha(s) ignorada(s) sem nome ou WhatsApp válido` + (ruins.length ? " (" + ruins.join("; ") + (inv > ruins.length ? "…" : "") + ")" : "") : "") + ". Ninguém recebeu mensagem.";
+  DSP.falha = falhou ? "A importação parou no meio: " + falhou + ". O que já entrou ficou salvo; pode importar o arquivo de novo que os repetidos são ignorados." : "";
+  DLS.dados = null; render();
+}
 function dspClientes() {
   const P = DSP.painel, f = DSP.form, hoje = P.hoje;
   const venc = (d) => { const n = dspDias(d.validade, hoje); return n !== null && n <= 60; };
@@ -3276,9 +3336,10 @@ function dspClientes() {
       ${f && f.t === "ncli" ? `<div class="caca-campos">
           <label>Nome completo<input id="dk-nome" maxlength="80" value="${esc((f.v && f.v.nome) || "")}"></label>
           <label>WhatsApp com DDD<input id="dk-wpp" inputmode="tel" maxlength="20" placeholder="17 99999-0000" value="${esc((f.v && f.v.whatsapp) || "")}"></label></div>
-          <p class="pequeno" style="margin:10px 0 0">O Ática cria a conta (se ainda não existir) e manda um convite pelo WhatsApp. Quando o cliente autorizar você em Conta › Despachantes e instrutores, ele aparece em Clientes e você já pode entregar os documentos que tem guardados.</p>
-          <div class="caca-envia"><button class="btn" id="dk-ok">Cadastrar e convidar</button><button class="btn sec" data-dfechar="1">Cancelar</button></div>`
-      : `<p class="pequeno" style="margin:10px 0">Vendeu para alguém que ainda não usa o Ática? Cadastre com nome e WhatsApp: a conta é criada e o cliente recebe o convite para autorizar você.</p><button class="btn sec" id="dk-abrir">Cadastrar cliente</button>`}</div>
+          <p class="pequeno" style="margin:10px 0 0"><b>Cadastrar e convidar:</b> o Ática cria a conta (se ainda não existir) e manda um convite pelo WhatsApp. Quando o cliente autorizar você, ele aparece em Clientes. <b>Só cadastrar:</b> o cliente entra só na sua lista, sem receber nenhuma mensagem; você convida quando quiser.</p>
+          <div class="caca-envia"><button class="btn" id="dk-ok">Cadastrar e convidar</button><button class="btn sec" id="dk-sem">Só cadastrar (sem convite)</button><button class="btn sec" data-dfechar="1">Cancelar</button></div>`
+      : `<p class="pequeno" style="margin:10px 0">Vendeu para alguém que ainda não usa o Ática? Cadastre com nome e WhatsApp. Você escolhe se o cliente recebe o convite agora ou se fica só na sua lista.</p><button class="btn sec" id="dk-abrir">Cadastrar cliente</button>`}</div>
+    ${dlCard()}
     <div class="card" style="margin-top:14px"><div class="rotulo">Clientes</div>
       ${P.clientes.length ? `<div class="lista" style="margin-top:10px">${P.clientes.map((c) => { const al = c.docs.filter(venc).length, ab = f && f.t === "cli" && f.id === c.id, np = f && f.t === "novo" && f.id === c.id;
         return `<div class="linha caca-doc" data-cli="${c.id}"><div class="caca-topo"><div><div class="t">${esc(c.nome)}</div><div class="pequeno">${c.docs.length} documento(s)${al ? ' · <span class="cr">' + al + " vencendo ou vencido(s)</span>" : ""}</div></div><a class="wpp" href="https://wa.me/${esc(String(c.whatsapp || "").replace(/\D/g, ""))}" target="_blank" rel="noopener">WhatsApp</a></div>
@@ -3418,6 +3479,15 @@ function renderDesp(c) {
     if (d.dedit) return abrir("proc", d.dedit);
     if (b.id === "dc-abrir") return abrir("cand", "");
     if (b.id === "dk-abrir") return abrir("ncli", "");
+    if (b.id === "dk-sem") { const v = { nome: val("#dk-nome"), whatsapp: val("#dk-wpp") }; if (DSP.form) DSP.form.v = v; DSP.ocupado = false; let r = null; try { r = await api("desp_contato_novo", v); } catch (er) {} if (r && r.ok) { DSP.form = null; DSP.aviso = v.nome.split(" ")[0] + (r.situacao === "repetido" ? " já estava na sua lista." : " entrou na sua lista, sem convite. Ninguém recebeu mensagem."); DLS.dados = null; } else DSP.falha = (r && r.erro) || "Não deu certo. Tente de novo."; return render(); }
+    if (b.id === "dl-abrir") { DLS.abrir = true; return render(); }
+    if (b.id === "dl-fechar") { DLS.abrir = false; return render(); }
+    if (b.id === "dl-arq-bt") { const inp = q("#dl-arq"); if (inp) { inp.value = ""; inp.click(); } return; }
+    if (b.id === "dl-imp") { if (DSP.ocupado) return; return dlImportar(c, val("#dl-txt")); }
+    if (b.id === "dl-buscar") { DLS.busca = val("#dl-busca"); DLS.pagina = 0; DLS.dados = null; return render(); }
+    if (d.dlpag) { DLS.pagina = Math.max(0, DLS.pagina + Number(d.dlpag)); DLS.dados = null; return render(); }
+    if (d.dlconv) { if (DSP.ocupado) return; DSP.ocupado = true; let r = null; try { r = await api("desp_contato_convidar", { id: d.dlconv }); } catch (er) {} DSP.ocupado = false; if (r && r.ok) { DSP.aviso = r.situacao === "vinculado" ? "Esse cliente já está em Clientes." : "Convite enviado pelo WhatsApp. Quando o cliente autorizar, ele aparece em Clientes."; DLS.dados = null; await dspCarregar(); } else { DSP.falha = (r && r.erro) || "Não deu certo. Tente de novo."; render(); } return; }
+    if (d.dlexc) { if (!confirmarDl(b)) return; let r = null; try { r = await api("desp_contato_excluir", { id: d.dlexc }); } catch (er) {} if (r && r.ok) { DSP.aviso = "Cliente tirado da sua lista."; DLS.dados = null; } else DSP.falha = "Não deu certo. Tente de novo."; return render(); }
     if (b.id === "dk-ok") { const v = { nome: val("#dk-nome"), whatsapp: val("#dk-wpp") }; if (DSP.form) DSP.form.v = v; const r = await dspAcao("desp_cliente_novo", v, ""); if (r && r.ok) { const pn = v.nome.split(" ")[0]; DSP.aviso = r.situacao === "vinculado" ? pn + " já está na sua lista de clientes." : r.situacao === "existente" ? pn + " já tinha conta no Ática. Mandamos o pedido de autorização pelo WhatsApp; quando aceitar, aparece em Clientes." : "Conta criada e convite enviado pelo WhatsApp. Quando " + pn + " autorizar, aparece em Clientes e você já pode entregar os documentos."; render(); } return; }
     if (d.dautok) { if (!q("#dp-aceite").checked) { DSP.falha = "Marque a autorização para continuar."; return render(); } return dspAcao("desp_autorizar", { despachante_id: d.dautok, aceite: true }, "Autorização registrada. O despachante já pode ver seus documentos."); }
     if (d.drevok) return dspAcao("desp_revogar", { despachante_id: d.drevok }, "Acesso revogado.");
@@ -3434,6 +3504,7 @@ function renderDesp(c) {
     const t = e.target;
     if (instMuda(t, c)) return;
     if (t.dataset && t.dataset.dregra) return dspAcao("desp_admin", { op: "regra", id: t.dataset.dregra, regra: t.value }, "Regra de repasse salva.");
+    if (t.id === "dl-arq" && t.files && t.files[0]) { const f = t.files[0]; if (f.size > 3 * 1024 * 1024) { DSP.falha = "Arquivo muito grande (máx. 3 MB)."; return render(); } const tx = await f.text(); const ta = q("#dl-txt"); if (ta) ta.value = tx; return dlImportar(c, tx); }
     if (t.id !== "dsp-arq" || !t.files || !t.files.length) return;
     if (DSP.ocupado) return;
     const arqs = [...t.files].slice(0, 60), cli = t.dataset.cli, proc = t.dataset.proc, lote = arqs.length > 1;
