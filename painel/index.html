@@ -3329,7 +3329,7 @@ function dspClientes() {
   const parados = abertos.filter((p) => (Date.now() - new Date(p.atualizado_em)) / 864e5 > 15).length;
   const cart = (r, v, e) => `<div><span>${r}</span><b>${v}</b>${e ? `<em>${e}</em>` : ""}</div>`;
   const doc = (d) => { const n = dspDias(d.validade, hoje), cls = n === null ? "" : n < 0 ? "cr" : n <= 60 ? "at" : "ok", txt = n === null ? "sem validade" : n < 0 ? "venceu " + br(d.validade) : br(d.validade);
-    return `<div class="dsp-doc"><span>${esc(d.nome_tipo)}${d.arma ? " · " + esc(d.arma) : ""}</span><span><span class="etiqueta ${cls}">${txt}</span> <button class="btn sec dsp-mini" data-dver="${d.id}">Abrir</button></span></div>`; };
+    return `<div class="dsp-doc"><span>${esc(d.nome_tipo)}${d.arma ? " · " + esc(d.arma) : ""}</span><span><span class="etiqueta ${cls}">${txt}</span> <button class="btn sec dsp-mini" data-dver="${d.id}">Abrir</button>${P.eu && d.entregue_por && d.entregue_por === P.eu.id ? ` <button class="btn sec dsp-mini" data-dexc="${d.id}" title="Tirar da conta do cliente (só documentos que você entregou)">Excluir</button>` : ""}</span></div>`; };
   return `
     <div class="card"><div class="rotulo">Minha carteira</div><div class="dados-caca">${cart("Clientes", P.clientes.length)}${cart("Vencem em 60 dias", vencendo, "documentos")}${cart("Processos em andamento", abertos.length)}${cart("Parados há 15 dias", parados)}</div></div>
     <div class="card" style="margin-top:14px"><div class="rotulo">Cliente novo</div>
@@ -3497,6 +3497,7 @@ function renderDesp(c) {
     if (d.dnota || d.dpend) { const id = d.dnota || d.dpend, t = q(`[data-dtxt="${id}"]`).value.trim(); if (t.length < 2) { DSP.falha = "Escreva a mensagem antes de enviar."; return render(); } return dspAcao("desp_item", { processo_id: id, tipo: d.dpend ? "pendencia" : "nota", texto: t }, d.dpend ? "Pedido enviado ao cliente." : "Mensagem registrada."); }
     if (d.dres) return dspAcao("desp_item_resolver", { id: d.dres }, "Pendência resolvida.");
     if (d.dadm) return dspAcao("desp_admin", { op: "status", id: d.dadm, status: d.st }, d.st === "aprovado" ? "Despachante aprovado." : "Cadastro suspenso.");
+    if (d.dexc) { if (!confirm("Excluir este documento da conta do cliente? Ele sai da lista dele e da sua (o Ática guarda uma cópia por segurança).")) return; await dspAcao("desp_doc_excluir", { id: d.dexc }, "Documento excluído da conta do cliente."); return; }
     if (d.dver) { const r = await api("desp_doc_link", { id: d.dver }); if (r && r.ok && r.url) window.open(r.url, "_blank", "noopener"); else { DSP.falha = (r && r.erro) || "Não foi possível abrir o arquivo."; render(); } return; }
     if (d.dent) { const inp = q("#dsp-arq"); if (!inp) return; inp.dataset.cli = d.dent; inp.dataset.proc = d.dentp || ""; inp.value = ""; inp.click(); }
   };
