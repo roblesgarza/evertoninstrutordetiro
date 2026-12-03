@@ -3321,15 +3321,122 @@ async function dlImportar(c, texto) {
   DSP.falha = falhou ? "A importação parou no meio: " + falhou + ". O que já entrou ficou salvo; pode importar o arquivo de novo que os repetidos são ignorados." : "";
   DLS.dados = null; render();
 }
+/* ===== Ficha cadastral CAC + declarações (modelos) ===== */
+const FICHA_GRUPOS = [
+  ["Identificação", [["nome_completo", "Nome completo", 2], ["cpf", "CPF"], ["rg", "RG"], ["rg_orgao", "Órgão emissor / UF"], ["data_nascimento", "Data de nascimento", 1, "date"], ["sexo", "Sexo", 1, "sel:|Masculino|Feminino"], ["estado_civil", "Estado civil", 1, "sel:|Solteiro(a)|Casado(a)|União estável|Divorciado(a)|Viúvo(a)"], ["nacionalidade", "Nacionalidade"], ["naturalidade", "Naturalidade (cidade/UF)"], ["nome_pai", "Nome do pai", 2], ["nome_mae", "Nome da mãe", 2], ["profissao", "Profissão"]]],
+  ["Endereço", [["cep", "CEP"], ["logradouro", "Rua / avenida", 2], ["numero", "Número"], ["complemento", "Complemento"], ["bairro", "Bairro"], ["cidade", "Cidade"], ["uf", "UF"]]],
+  ["Contato", [["telefone", "Telefone / WhatsApp"], ["email", "E-mail"]]],
+  ["Tiro", [["cr_numero", "Número do CR"], ["cr_validade", "Validade do CR", 1, "date"], ["nivel", "Nível"], ["clube", "Clube"], ["filiacao_numero", "Nº de filiação no clube"]]],
+];
+const FX = { cli: null, nome: "", ficha: null, sug: [], modelos: null, sel: "", texto: "", edit: null };
+function fxModal(html, largo) {
+  const doc = globalThis.document; let w = doc.getElementById("fx-modal");
+  if (!w) { w = doc.createElement("div"); w.id = "fx-modal"; w.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto"; doc.body.appendChild(w); }
+  w.innerHTML = `<div class="card" style="max-width:${largo ? 760 : 620}px;width:100%;margin:auto 0;background:var(--card,#141418)">${html}</div>`;
+  w.onclick = (e) => { if (e.target === w) w.remove(); };
+  return w;
+}
+function fxFechar() { const w = document.getElementById("fx-modal"); if (w) w.remove(); }
+function fxIdade(iso) { if (!iso) return null; const n = new Date(iso + "T12:00:00"), h = new Date(); let i = h.getFullYear() - n.getFullYear(); if (h.getMonth() < n.getMonth() || (h.getMonth() === n.getMonth() && h.getDate() < n.getDate())) i--; return i; }
+function fxAniv(iso) { if (!iso) return ""; const p = iso.slice(0, 10).split("-"); return p[2] + "/" + p[1]; }
+function fxDiasAniv(iso) { if (!iso) return null; const h = new Date(); h.setHours(0, 0, 0, 0); const p = iso.slice(0, 10).split("-"); let a = new Date(h.getFullYear(), +p[1] - 1, +p[2]); if (a < h) a = new Date(h.getFullYear() + 1, +p[1] - 1, +p[2]); return Math.round((a - h) / 864e5); }
+function fichaHtml() {
+  const F = FX.ficha || {}, sug = FX.sug || [];
+  const campo = ([k, rot, larg, tipo]) => {
+    const v = F[k] == null ? "" : String(F[k]).slice(0, tipo === "date" ? 10 : 200), s = sug.includes(k) ? ' <span class="pequeno" style="color:var(--verde)">(do Ática)</span>' : "";
+    const st = larg === 2 ? ' style="grid-column:1/-1"' : "";
+    if (tipo && tipo.startsWith("sel:")) { const ops = tipo.slice(4).split("|"); return `<label${st}>${rot}${s}<select data-fk="${k}">${ops.map((o) => `<option value="${esc(o)}"${o === v ? " selected" : ""}>${o || "—"}</option>`).join("")}${v && !ops.includes(v) ? `<option selected>${esc(v)}</option>` : ""}</select></label>`; }
+    return `<label${st}>${rot}${s}<input data-fk="${k}" ${tipo === "date" ? 'type="date"' : 'maxlength="200"'} value="${esc(v)}"></label>`;
+  };
+  const id = fxIdade(F.data_nascimento);
+  return `<div class="caca-topo"><div><div class="rotulo">Ficha cadastral${FX.cli ? " · " + esc(FX.nome) : ""}</div><div class="pequeno">Usada para preencher declarações e requerimentos. ${FX.cli ? "Só você e o cliente veem estes dados." : "Seu despachante autorizado também vê, para montar seus processos."}</div></div><button class="btn sec dsp-mini" data-fx="fechar">Fechar</button></div>
+    ${id !== null ? `<div class="aviso" style="margin-top:10px"><b>Aniversário ${fxAniv(F.data_nascimento)} · ${id} anos.</b><span class="pequeno">Confira a validade de CR e CRAFs antigos pela regra do aniversário antes de abrir processos.</span></div>` : ""}
+    ${FICHA_GRUPOS.map(([g, cs]) => `<h3 class="sec-tit" style="margin-top:16px">${g}</h3><div class="caca-campos">${cs.map(campo).join("")}</div>`).join("")}
+    <div class="msg" id="fx-msg"></div>
+    <div class="caca-envia"><button class="btn" data-fx="salvar">Salvar ficha</button>${FX.cli ? '<button class="btn sec" data-fx="decl">Gerar declaração</button>' : ""}<button class="btn sec" data-fx="fechar">Fechar</button></div>`;
+}
+function fxLer() { const o = { ...(FX.ficha || {}) }; document.querySelectorAll("#fx-modal [data-fk]").forEach((i) => { o[i.dataset.fk] = i.value.trim(); }); return o; }
+async function fichaAbrir(cli, nome) {
+  FX.cli = cli || null; FX.nome = nome || ""; fxModal('<div class="pequeno">Carregando a ficha…</div>');
+  const r = await api(cli ? "desp_ficha_get" : "ficha_get", cli ? { cliente: cli } : {});
+  if (!r || !r.ok) { fxModal(`<div class="aviso atencao">${esc((r && r.erro) || "Não foi possível abrir a ficha.")}</div><div class="caca-envia"><button class="btn sec" data-fx="fechar">Fechar</button></div>`); fxLigar(); return; }
+  FX.ficha = r.ficha || {}; FX.sug = r.sugerido || []; fxModal(fichaHtml()); fxLigar();
+}
+async function fichaSalvarUI() {
+  const m = document.getElementById("fx-msg"), f = fxLer(); if (m) { m.textContent = "Salvando…"; m.className = "msg"; }
+  const r = await api(FX.cli ? "desp_ficha_salvar" : "ficha_salvar", FX.cli ? { cliente: FX.cli, ficha: f } : { ficha: f });
+  if (r && r.ok) { FX.ficha = r.ficha || f; FX.sug = r.sugerido || []; fxModal(fichaHtml()); fxLigar(); const m2 = document.getElementById("fx-msg"); if (m2) { m2.textContent = "Ficha salva."; m2.className = "msg"; } if (FX.cli && typeof dspCarregar === "function") dspCarregar().then(() => { try { render(); } catch (e) {} }); }
+  else if (m) { m.textContent = (r && r.erro) || "Não foi possível salvar."; m.className = "msg erro"; }
+}
+const FX_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const FX_ROT = { nome_completo: "nome completo", nacionalidade: "nacionalidade", estado_civil: "estado civil", profissao: "profissão", rg: "RG", rg_orgao: "órgão emissor do RG", cpf: "CPF", endereco_completo: "endereço", cidade: "cidade", uf: "UF", cr_numero: "número do CR", telefone: "telefone", data_nascimento: "data de nascimento", naturalidade: "naturalidade", nome_pai: "nome do pai", nome_mae: "nome da mãe", email: "e-mail", cep: "CEP", bairro: "bairro", clube: "clube", nivel: "nível", filiacao_numero: "nº de filiação", cr_validade: "validade do CR" };
+function fxPreencher(corpo, F) {
+  const h = new Date(), falta = new Set();
+  const end = [[F.logradouro, F.numero].filter(Boolean).join(", "), F.complemento, F.bairro, [F.cidade, F.uf].filter(Boolean).join("/"), F.cep ? "CEP " + F.cep : ""].filter(Boolean).join(", ");
+  const V = { ...F, endereco_completo: F.logradouro ? end : "", data_hoje_extenso: h.getDate() + " de " + FX_MESES[h.getMonth()] + " de " + h.getFullYear(), data_hoje: h.toLocaleDateString("pt-BR"), data_nascimento: F.data_nascimento ? br(F.data_nascimento) : "", cr_validade: F.cr_validade ? br(F.cr_validade) : "" };
+  const txt = String(corpo || "").replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k) => { const v = V[k]; if (v == null || v === "") { falta.add(FX_ROT[k] || k); return "__________"; } return String(v); });
+  return { txt, falta: [...falta] };
+}
+function declHtml() {
+  const L = FX.modelos || [], m = L.find((x) => x.id === FX.sel);
+  if (FX.edit) { const e = FX.edit; return `<div class="caca-topo"><div class="rotulo">${e.id ? "Editar modelo" : "Novo modelo"}</div><button class="btn sec dsp-mini" data-fx="decl">Voltar</button></div>
+      <div class="caca-campos"><label style="grid-column:1/-1">Título<input id="fx-mt" maxlength="120" value="${esc(e.titulo || "")}"></label></div>
+      <label style="display:block;margin-top:10px">Texto do modelo<textarea id="fx-mc" rows="16" style="width:100%;font-family:inherit">${esc(e.corpo || "")}</textarea></label>
+      <p class="pequeno">Campos que o Ática preenche: ${Object.keys(FX_ROT).concat(["data_hoje_extenso", "data_hoje"]).map((k) => "{{" + k + "}}").join(" ")}</p>
+      <div class="msg" id="fx-msg"></div>
+      <div class="caca-envia"><button class="btn" data-fx="msalvar">Salvar modelo</button>${e.id ? '<button class="btn sec" data-fx="mexcluir">Excluir modelo</button>' : ""}<button class="btn sec" data-fx="decl">Cancelar</button></div>`; }
+  const p = m ? fxPreencher(m.corpo, FX.ficha || {}) : null;
+  if (m && FX.texto === "") FX.texto = p.txt;
+  return `<div class="caca-topo"><div><div class="rotulo">Declarações e requerimentos · ${esc(FX.nome)}</div><div class="pequeno">Escolha o modelo: o texto sai preenchido com a ficha do cliente. Revise antes de imprimir.</div></div><button class="btn sec dsp-mini" data-fx="fechar">Fechar</button></div>
+    <div class="caca-campos" style="margin-top:10px"><label style="grid-column:1/-1">Modelo<select id="fx-sel"><option value="">Escolha…</option>${L.map((x) => `<option value="${x.id}"${x.id === FX.sel ? " selected" : ""}>${esc(x.titulo)}${x.meu ? " (meu)" : ""}</option>`).join("")}</select></label></div>
+    ${m ? `${p.falta.length ? `<div class="aviso atencao" style="margin-top:10px"><b>Faltam na ficha:</b><span class="pequeno">${esc(p.falta.join(", "))}. Complete a ficha ou preencha no texto abaixo.</span></div>` : ""}
+      <textarea id="fx-txt" rows="18" style="width:100%;margin-top:10px;font-family:inherit">${esc(FX.texto)}</textarea>
+      <div class="caca-envia"><button class="btn" data-fx="imprimir">Imprimir / salvar PDF</button><button class="btn sec" data-fx="copiar">Copiar texto</button><button class="btn sec" data-fx="refazer">Preencher de novo</button><button class="btn sec" data-fx="ficha">Abrir ficha</button></div>
+      <div class="caca-envia"><button class="btn sec" data-fx="${m.meu ? "medit" : "mcopia"}">${m.meu ? "Editar este modelo" : "Copiar para meus modelos"}</button><button class="btn sec" data-fx="mnovo">Novo modelo</button></div>`
+    : `<div class="caca-envia"><button class="btn sec" data-fx="mnovo">Criar meu modelo</button><button class="btn sec" data-fx="ficha">Abrir ficha</button></div>`}
+    <div class="msg" id="fx-msg"></div>`;
+}
+async function declAbrir(cli, nome) {
+  FX.cli = cli; FX.nome = nome || FX.nome; FX.edit = null; fxModal('<div class="pequeno">Carregando modelos…</div>', 1);
+  const [rf, rm] = await Promise.all([api("desp_ficha_get", { cliente: cli }), FX.modelos ? Promise.resolve({ ok: true, modelos: FX.modelos }) : api("desp_modelos")]);
+  if (!rf || !rf.ok || !rm || !rm.ok) { fxModal(`<div class="aviso atencao">${esc((rf && rf.erro) || (rm && rm.erro) || "Não foi possível abrir.")}</div><div class="caca-envia"><button class="btn sec" data-fx="fechar">Fechar</button></div>`); fxLigar(); return; }
+  FX.ficha = rf.ficha || {}; FX.sug = rf.sugerido || []; FX.modelos = rm.modelos || []; FX.texto = ""; fxModal(declHtml(), 1); fxLigar();
+}
+function declImprimir(txt) {
+  const w = window.open("", "_blank"); if (!w) { const m = document.getElementById("fx-msg"); if (m) { m.textContent = "O navegador bloqueou a janela. Libere pop-ups ou use Copiar texto."; m.className = "msg erro"; } return; }
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc((FX.modelos.find((x) => x.id === FX.sel) || {}).titulo || "Declaração")}</title><style>@page{margin:2.5cm}body{font:12pt/1.6 "Times New Roman",serif;color:#000;white-space:pre-wrap;text-align:justify}</style></head><body>${esc(txt)}</body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+}
+function fxLigar() {
+  const w = document.getElementById("fx-modal"); if (!w) return;
+  const sel = w.querySelector("#fx-sel"); if (sel) sel.onchange = () => { FX.sel = sel.value; FX.texto = ""; fxModal(declHtml(), 1); fxLigar(); };
+  const ta = w.querySelector("#fx-txt"); if (ta) ta.oninput = () => { FX.texto = ta.value; };
+  w.querySelectorAll("[data-fx]").forEach((b) => b.onclick = async () => {
+    const a = b.dataset.fx, msg = (t, e) => { const m = w.querySelector("#fx-msg"); if (m) { m.textContent = t; m.className = "msg" + (e ? " erro" : ""); } };
+    if (a === "fechar") return fxFechar();
+    if (a === "salvar") return fichaSalvarUI();
+    if (a === "decl") { if (FX.ficha && w.querySelector("[data-fk]")) FX.ficha = fxLer(); FX.edit = null; if (!FX.modelos) return declAbrir(FX.cli, FX.nome); FX.texto = ""; fxModal(declHtml(), 1); return fxLigar(); }
+    if (a === "ficha") { fxModal(fichaHtml()); return fxLigar(); }
+    if (a === "refazer") { FX.texto = ""; fxModal(declHtml(), 1); return fxLigar(); }
+    if (a === "imprimir") return declImprimir(FX.texto);
+    if (a === "copiar") { try { await navigator.clipboard.writeText(FX.texto); msg("Texto copiado."); } catch (e) { msg("Não deu para copiar. Selecione o texto e copie.", 1); } return; }
+    const m = (FX.modelos || []).find((x) => x.id === FX.sel);
+    if (a === "mnovo") { FX.edit = { titulo: "", corpo: "" }; fxModal(declHtml(), 1); return fxLigar(); }
+    if (a === "mcopia" && m) { FX.edit = { titulo: m.titulo + " (meu)", corpo: m.corpo }; fxModal(declHtml(), 1); return fxLigar(); }
+    if (a === "medit" && m) { FX.edit = { id: m.id, titulo: m.titulo, corpo: m.corpo }; fxModal(declHtml(), 1); return fxLigar(); }
+    if (a === "msalvar") { const t = w.querySelector("#fx-mt").value.trim(), c = w.querySelector("#fx-mc").value; msg("Salvando…"); const r = await api("desp_modelo_salvar", { id: FX.edit.id || undefined, titulo: t, corpo: c }); if (r && r.ok) { FX.modelos = r.modelos || FX.modelos; const n = FX.modelos.find((x) => x.meu && x.titulo === t); if (n) FX.sel = n.id; FX.edit = null; FX.texto = ""; fxModal(declHtml(), 1); fxLigar(); const m2 = document.getElementById("fx-msg"); if (m2) m2.textContent = "Modelo salvo."; } else msg((r && r.erro) || "Não foi possível salvar.", 1); return; }
+    if (a === "mexcluir") { if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Toque de novo para excluir"; return; } const r = await api("desp_modelo_excluir", { id: FX.edit.id }); if (r && r.ok) { FX.modelos = r.modelos || []; FX.sel = ""; FX.edit = null; FX.texto = ""; fxModal(declHtml(), 1); fxLigar(); } else msg((r && r.erro) || "Não foi possível excluir.", 1); return; }
+  });
+}
 function dspClientes() {
   const P = DSP.painel, f = DSP.form, hoje = P.hoje;
-  const venc = (d) => { const n = dspDias(d.validade, hoje); return n !== null && n <= 60; };
+  const venc = (d) => { if (d.renovado_ate) return false; const n = dspDias(d.validade, hoje); return n !== null && n <= 60; };
   const vencendo = P.clientes.reduce((s, c) => s + c.docs.filter(venc).length, 0);
   const abertos = P.processos.filter((p) => ["aberto", "aguardando_cliente", "protocolado"].includes(p.status));
   const parados = abertos.filter((p) => (Date.now() - new Date(p.atualizado_em)) / 864e5 > 15).length;
   const cart = (r, v, e) => `<div><span>${r}</span><b>${v}</b>${e ? `<em>${e}</em>` : ""}</div>`;
-  const doc = (d) => { const n = dspDias(d.validade, hoje), cls = n === null ? "" : n < 0 ? "cr" : n <= 60 ? "at" : "ok", txt = n === null ? "sem validade" : n < 0 ? "venceu " + br(d.validade) : br(d.validade);
-    return `<div class="dsp-doc"><span>${esc(d.nome_tipo)}${d.arma ? " · " + esc(d.arma) : ""}</span><span><span class="etiqueta ${cls}">${txt}</span> <button class="btn sec dsp-mini" data-dver="${d.id}">Abrir</button>${P.eu && d.entregue_por && d.entregue_por === P.eu.id ? ` <button class="btn sec dsp-mini" data-dexc="${d.id}" title="Tirar da conta do cliente (só documentos que você entregou)">Excluir</button>` : ""}</span></div>`; };
+  const doc = (d) => { const n = dspDias(d.validade, hoje), cls = d.renovado_ate ? "" : n === null ? "" : n < 0 ? "cr" : n <= 60 ? "at" : "ok", txt = d.renovado_ate ? "renovado · nova vale até " + br(d.renovado_ate) : n === null ? "sem validade" : n < 0 ? "venceu " + br(d.validade) + (d.outra_area ? " · outra área vale até " + br(d.valida_outra) : "") : br(d.validade);
+    return `<div class="dsp-doc"><span>${esc(d.nome_tipo)}${d.arma ? " · " + esc(d.arma) : ""}${d.outra_area ? '<br><span class="pequeno">Obs.: a autorização válida é de outra propriedade/CAR. Esta área segue vencida.</span>' : ""}</span><span><span class="etiqueta ${cls}">${txt}</span> <button class="btn sec dsp-mini" data-dver="${d.id}">Abrir</button>${P.eu && d.entregue_por && d.entregue_por === P.eu.id ? ` <button class="btn sec dsp-mini" data-dexc="${d.id}" title="Tirar da conta do cliente (só documentos que você entregou)">Excluir</button>` : ""}</span></div>`; };
   return `
     <div class="card"><div class="rotulo">Minha carteira</div><div class="dados-caca">${cart("Clientes", P.clientes.length)}${cart("Vencem em 60 dias", vencendo, "documentos")}${cart("Processos em andamento", abertos.length)}${cart("Parados há 15 dias", parados)}</div></div>
     <div class="card" style="margin-top:14px"><div class="rotulo">Cliente novo</div>
@@ -3342,8 +3449,8 @@ function dspClientes() {
     ${dlCard()}
     <div class="card" style="margin-top:14px"><div class="rotulo">Clientes</div>
       ${P.clientes.length ? `<div class="lista" style="margin-top:10px">${P.clientes.map((c) => { const al = c.docs.filter(venc).length, ab = f && f.t === "cli" && f.id === c.id, np = f && f.t === "novo" && f.id === c.id;
-        return `<div class="linha caca-doc" data-cli="${c.id}"><div class="caca-topo"><div><div class="t">${esc(c.nome)}</div><div class="pequeno">${c.docs.length} documento(s)${al ? ' · <span class="cr">' + al + " vencendo ou vencido(s)</span>" : ""}</div></div><a class="wpp" href="https://wa.me/${esc(String(c.whatsapp || "").replace(/\D/g, ""))}" target="_blank" rel="noopener">WhatsApp</a></div>
-          <div class="caca-envia"><button class="btn sec" data-dcli="${c.id}">${ab ? "Ocultar documentos" : "Ver documentos"}</button><button class="btn sec" data-dnovo="${c.id}">Novo processo</button><button class="btn sec" data-dent="${c.id}" data-dentp="">Entregar documentos</button><button class="btn sec" data-dchk="${c.id}">Checklist de pedido</button></div>
+        return `<div class="linha caca-doc" data-cli="${c.id}"><div class="caca-topo"><div><div class="t">${esc(c.nome)}</div><div class="pequeno">${c.docs.length} documento(s)${al ? ' · <span class="cr">' + al + " vencendo ou vencido(s)</span>" : ""}${c.nascimento ? " · " + (fxDiasAniv(c.nascimento) === 0 ? '<b>Aniversário hoje!</b>' : "Aniversário " + fxAniv(c.nascimento) + (fxDiasAniv(c.nascimento) <= 30 ? " (em " + fxDiasAniv(c.nascimento) + " dias)" : "")) + ' <span title="Confira a validade de CR/CRAF antigos pela regra do aniversário">· confira CR/CRAF</span>' : ""}</div></div><a class="wpp" href="https://wa.me/${esc(String(c.whatsapp || "").replace(/\D/g, ""))}" target="_blank" rel="noopener">WhatsApp</a></div>
+          <div class="caca-envia"><button class="btn sec" data-dcli="${c.id}">${ab ? "Ocultar documentos" : "Ver documentos"}</button><button class="btn sec" data-dnovo="${c.id}">Novo processo</button><button class="btn sec" data-dent="${c.id}" data-dentp="">Entregar documentos</button><button class="btn sec" data-dchk="${c.id}">Checklist de pedido</button><button class="btn sec" data-dficha="${c.id}">Ficha cadastral</button><button class="btn sec" data-ddecl="${c.id}">Declarações</button></div>
           ${ab ? `<div class="dsp-docs">${c.docs.length ? c.docs.map(doc).join("") : '<div class="pequeno">Este cliente ainda não guardou documentos.</div>'}</div>` : ""}${typeof dckHtml === "function" ? dckHtml(c, hoje) : ""}
           ${np ? `<div class="dsp-editor"><div class="caca-campos">
               <label>Serviço<select id="dn-tipo">${Object.entries(P.tipos).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
@@ -3474,6 +3581,7 @@ function renderDesp(c) {
     if (d.dfechar) { DSP.form = null; return render(); }
     if (d.daut) return abrir("aut", d.daut);
     if (d.drev) return abrir("rev", d.drev);
+    if (d.dficha || d.ddecl) { const cl = (DSP.painel.clientes || []).find((x) => x.id === (d.dficha || d.ddecl)); return d.dficha ? fichaAbrir(d.dficha, cl ? cl.nome : "") : declAbrir(d.ddecl, cl ? cl.nome : ""); }
     if (d.dcli) return abrir("cli", d.dcli);
     if (d.dnovo) return abrir("novo", d.dnovo);
     if (d.dedit) return abrir("proc", d.dedit);
@@ -4115,6 +4223,7 @@ function renderTela0(c, a, primeiro, docs) {
         <div class="opcao"><div><div class="t">Lembretes no celular</div><div class="pequeno">Aviso 30 dias, 7 dias e no dia de cada vencimento, às 9h.</div></div><input type="checkbox" class="chave" id="ck-lembretes" ${guardar.get("cac_lembretes") !== "0" ? "checked" : ""}></div>` : ""}
         ${D.assinante && D.assinante.admin ? '<div class="opcao"><div><div class="t">Administração</div><div class="pequeno">Assinantes, acessos, uso por função e erros.</div></div><button class="btn sec" id="bt-admin">Abrir</button></div><div class="opcao"><div><div class="t">Enviar em lote</div><div class="pequeno">Mandar vários documentos para a conta de um cliente.</div></div><button class="btn sec" id="bt-lote">Abrir</button></div>' : ""}
         ${offCartao()}
+        <div class="opcao"><div><div class="t">Minha ficha cadastral</div><div class="pequeno">Dados pessoais, endereço, profissão e CR para declarações e requerimentos.</div></div><button class="btn sec" id="bt-ficha">Abrir</button></div>
         <div class="opcao"><div><div class="t">Despachantes e instrutores</div><div class="pequeno">Autorize quem cuida dos seus processos e laudos.</div></div><button class="btn sec" id="bt-desp">Abrir</button></div>
         ${(D.assinante && D.assinante.admin) || (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) ? '<div class="opcao"><div><div class="t">Clube de tiro</div><div class="pequeno">Estoque de munição, saídas pelo celular, atiradores, acervo e relatório.</div></div><button class="btn sec" id="bt-clube">Abrir</button></div>' : ""}
         <div class="opcao"><div><div class="t">Falar com o Ática</div><div class="pequeno">Dúvidas, documentos e atendimento pelo WhatsApp.</div></div><a class="wpp" href="https://wa.me/5517991364877" target="_blank" rel="noopener">WhatsApp</a></div>
@@ -4139,6 +4248,7 @@ function renderTela0(c, a, primeiro, docs) {
       if (r.ok) $("#ns1").value = $("#ns2").value = "";
     };
     $("#bt-sair2").onclick = sair;
+    $("#bt-ficha").onclick = () => fichaAbrir(null, "");
     $("#bt-excluir").onclick = async () => {
       if ($("#ex-conf").value.trim().toUpperCase() !== "EXCLUIR") { $("#ex-msg").textContent = "Digite EXCLUIR para confirmar."; $("#ex-msg").className = "msg erro"; return; }
       $("#bt-excluir").disabled = true; $("#ex-msg").textContent = "Excluindo…"; $("#ex-msg").className = "msg";
