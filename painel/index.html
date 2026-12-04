@@ -3648,6 +3648,127 @@ function loteArquivo(arq) {
     img.onload = () => { const k = Math.min(1, 1800 / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok({ arquivo: cv.toDataURL("image/jpeg", 0.85).split(",")[1], mime: "image/jpeg" }); };
     img.onerror = () => { URL.revokeObjectURL(url); falha(new Error("imagem")); }; img.src = url; });
 }
+// ---------- Ajuda: manual completo dentro do app (04/12/2026) ----------
+// Só para quem tem login. Seções de despachante, clube e equipe aparecem conforme o perfil.
+const AJ_WPP = "5517991364877";
+let AJ_ABERTA = "";
+document.addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("#bt-ajuda")) { AJ_ABERTA = ""; irPara("ajuda", ""); } });
+function ajCss() {
+  if (document.getElementById("aj-css")) return;
+  const st = document.createElement("style"); st.id = "aj-css";
+  st.textContent = ".aj-sec{background:var(--card);border:1px solid var(--line);margin-bottom:10px}.aj-sec>summary{cursor:pointer;list-style:none;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600}.aj-sec>summary::-webkit-details-marker{display:none}.aj-sec>summary::after{content:'+';font:700 20px 'Chakra Petch';color:var(--ouro)}.aj-sec[open]>summary::after{content:'–'}.aj-sec>summary .pequeno{display:block;font-weight:400;margin-top:2px}.aj-corpo{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}.aj-corpo ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.55}.aj-corpo p{margin:0;line-height:1.55}.aj-bt{display:inline-block;font:600 12px 'Chakra Petch';letter-spacing:.08em;padding:2px 8px;border:1px solid var(--line);color:var(--ouro);white-space:nowrap}.aj-ck{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;background:var(--card2);border:1px solid var(--line)}.aj-ck .ok-i{color:var(--verde,#8FD4A0);font-weight:700}.aj-ck .at-i{color:var(--ouro);font-weight:700}";
+  document.head.appendChild(st);
+}
+function ajSec(id, titulo, sub, corpo) {
+  return `<details class="aj-sec" data-aj="${id}"${AJ_ABERTA === id ? " open" : ""}><summary><span>${titulo}<span class="pequeno">${sub}</span></span></summary><div class="aj-corpo">${corpo}</div></details>`;
+}
+function ajProgresso() {
+  let cr = false, armas = 0, guias = 0, hab = 0;
+  try { cr = !!(D.resumo.cr && D.resumo.cr.validade); } catch (e) {}
+  try { armas = D.resumo.armas || 0; } catch (e) {}
+  try { guias = (D.guias.porDestino || []).reduce((n, d) => n + (d.guias || []).length, 0); } catch (e) {}
+  try { hab = (D.habitualidade.registros || []).length; } catch (e) {}
+  const it = [
+    [cr, "Certificado de Registro (CR)", cr ? "Cadastrado" : "Envie a foto ou o PDF do CR", "painel", ""],
+    [armas > 0, "CRAFs do acervo", armas ? armas + (armas > 1 ? " armas cadastradas" : " arma cadastrada") : "Envie um CRAF por vez", "documentos", "acervo"],
+    [guias > 0, "Guias de trânsito", guias ? guias + (guias > 1 ? " guias válidas" : " guia válida") : "Envie as guias que você tem", "documentos", "guias"],
+    [hab > 0, "Habitualidade", hab ? hab + " registro(s) nos últimos 12 meses" : "Envie a declaração do clube ou conte no WhatsApp", "documentos", "habitualidade"]
+  ];
+  const feitos = it.filter((x) => x[0]).length;
+  return `<div class="card" style="margin-bottom:16px"><div class="rotulo">Seus primeiros passos</div><div class="pequeno" style="margin:4px 0 12px">${feitos} de ${it.length} concluídos</div><div style="display:flex;flex-direction:column;gap:8px">${it.map((x, i) => `<div class="aj-ck"><div><div class="t">${x[0] ? '<span class="ok-i">✓</span> ' : '<span class="at-i">○</span> '}${x[1]}</div><div class="pequeno">${x[2]}</div></div><button class="btn sec" data-ajir="${i}" style="min-height:34px;padding:5px 12px">${x[0] ? "Ver" : "Fazer"}</button></div>`).join("")}</div></div>`;
+}
+function renderAjuda(c) {
+  ajCss();
+  const adm = !!(D.assinante && D.assinante.admin);
+  const sou = (typeof DSP !== "undefined" && DSP.meu && DSP.meu.sou && DSP.meu.sou.status === "aprovado") ? DSP.meu.sou : null;
+  const clube = typeof CLB !== "undefined" && CLB.lista && CLB.lista.length;
+  if (typeof DSP !== "undefined" && !DSP.meu && !DSP.carregando && typeof dspCarregar === "function") { dspCarregar().then(() => { if (tela === "ajuda") render(); }).catch(() => {}); }
+  const wpp = `https://wa.me/${AJ_WPP}`;
+  const B = (t) => `<span class="aj-bt">${t}</span>`;
+  let h = `<button class="voltar-hub" id="aj-volta">‹ Conta</button><div class="topo"><div><h2>Como usar o Ática</h2><p>Passo a passo de cada parte do app. Toque num assunto para abrir.</p></div></div>`;
+  h += ajProgresso();
+  h += `<h3 class="sec-tit">Para o atirador</h3>`;
+  h += ajSec("docs", "Enviar CR, CRAF e outros documentos", "Pelo app, em segundos, sem digitar nada", `<ol>
+    <li>Na tela ${B("Início")}, toque em ${B("Fotografar documento")} ou ${B("Enviar arquivo ou PDF")}.</li>
+    <li>Espere a mensagem <b>“Lendo o documento…”</b>. O Ática identifica o tipo, a arma, o número e a validade.</li>
+    <li>O documento entra sozinho no lugar certo: CR no Início, CRAFs em ${B("Documentos › Acervo e CRAFs")}, vencimentos em ${B("Prazos")}.</li>
+    <li>Para abrir o arquivo original quando precisar: ${B("Documentos › Meus documentos")}.</li></ol>
+    <div class="aviso info"><b>O que o Ática reconhece</b><span class="pequeno">CR, CRAF, guia de trânsito, autorização de aquisição, certidão de antecedentes, comprovante de residência, laudos (psicológico e de capacidade técnica), declaração de habitualidade do clube${IOS ? "" : ", CTF do Ibama, SIMAF e autorização de propriedade"}.</span></div>
+    <div class="aviso atencao"><b>Para a leitura sair certa</b><span class="pequeno">Prefira o PDF oficial com QR Code. Se for foto: boa luz, documento inteiro, sem reflexo, um por vez. Documento em nome de outra pessoa não entra na sua conta. Se já estiver na conta, o Ática avisa e não duplica.</span></div>`);
+  h += ajSec("wpp", "Usar pelo WhatsApp", "Mandar documentos, contar treinos e pedir arquivos", `<ol>
+    <li>Salve o número <b>(17) 99136-4877</b> como “Ática”.</li>
+    <li>Mande a foto ou o PDF do documento, um por mensagem. O Ática responde o que entrou e a validade.</li>
+    <li>Conte treinos e provas em texto: <i>“treinei hoje no clube X com a pistola 9mm”</i>.</li>
+    <li>Peça o que precisar: <i>“me manda a guia da 9mm”</i>, <i>“quando vence meu CR?”</i>.</li>
+    <li>Travou em algo? Escreva o que aconteceu e a equipe do Ática confere e lança para você.</li></ol>
+    <div class="aviso info"><b>Áudio ainda não</b><span class="pequeno">Por enquanto o atendimento não ouve áudios. Escreva a mensagem.</span></div>
+    <a class="wpp" href="${wpp}" target="_blank" rel="noopener" style="align-self:flex-start">Abrir o WhatsApp do Ática</a>`);
+  h += ajSec("guias", "Guias de trânsito e modo abordagem", "O que você pode transportar hoje", `<ol>
+    <li>Envie as guias como qualquer documento. Em ${B("Documentos › Guias de trânsito")} elas aparecem agrupadas por destino.</li>
+    <li>Toque num destino para ver as guias válidas e o próximo vencimento. “Sem guia” quer dizer que para ir ali é preciso tirar uma.</li>
+    <li>Chegou a guia nova? Envie. A vencida da mesma arma vai sozinha para o Arquivo.</li>
+    <li>Numa fiscalização, abra ${B("Documentos › Modo abordagem")}, escolha a arma que está com você e mostre CR, CRAF e guia numa tela só.</li></ol>
+    <div class="aviso atencao"><b>Sem sinal na estrada?</b><span class="pequeno">Abra o app uma vez antes de sair de casa. Assim os documentos ficam guardados no celular e o modo abordagem funciona offline.</span></div>`);
+  h += ajSec("hab", "Habitualidade e nível de atirador", "Treinos e competições dos últimos 12 meses", `<ol>
+    <li>Em ${B("Documentos › Habitualidade")}, informe o seu nível (1, 2 ou 3). O Ática mostra a situação de cada grupo de arma e o que falta para manter ou evoluir.</li>
+    <li>Registre cada treino ou prova: envie a declaração do clube (foto ou PDF) ou conte pelo WhatsApp.</li>
+    <li>Para comprovar, gere o PDF em ${B("Documentos › Relatório de habitualidade")}.</li></ol>
+    <div class="aviso info"><b>Comprovante oficial</b><span class="pequeno">A declaração emitida pelo clube continua sendo o documento que vale. Guarde-a no Ática para ter sempre à mão.</span></div>`);
+  h += ajSec("arq", "Arquivo, duplicados e prazos", "Nada é apagado sem você querer", `<ol>
+    <li>Documento vencido que foi substituído por um novo, ou enviado repetido, sai da lista e vai para o <b>Arquivo</b> em ${B("Documentos › Meus documentos")}.</li>
+    <li>No Arquivo você abre, compartilha ou toca em ${B("Restaurar")} para voltar o documento à lista.</li>
+    <li>Em ${B("Documentos › Prazos")} estão todos os vencimentos. Verde: em dia. Dourado: atenção. Vermelho: exige ação.</li>
+    <li>Os avisos de vencimento chegam no WhatsApp${IOS ? "" : " e como lembrete no celular"}, com antecedência para você providenciar.</li></ol>`);
+  h += ajSec("acesso", "Despachante, instrutor e compartilhamento", "Você decide quem vê seus documentos", `<ol>
+    <li>Em ${B("Conta › Despachantes e instrutores")}, autorize o despachante parceiro. Ele recebe seus pedidos de renovação com a documentação já conferida.</li>
+    <li>Para trocar, toque em ${B("Revogar acesso")}: ele deixa de ver seus documentos na hora e você pode autorizar outro.</li>
+    <li>Laudos do instrutor chegam direto na sua conta quando você autoriza o instrutor.</li>
+    <li>Para mandar um documento a alguém, abra o documento e toque em ${B("Compartilhar")}.</li>
+    <li>Seus dados cadastrais para declarações ficam em ${B("Conta › Minha ficha cadastral")}.</li></ol>`);
+  h += ajSec("caca", "Manejo de javali (caça)", "SIMAF, CTF, propriedades e saídas", `<ol>
+    <li>Abra ${B("Manejo")} no menu. O indicador principal é o <b>CTF do Ibama</b>: ativo ou pedindo atenção.</li>
+    <li>Em ${B("Propriedades (CAR) e autorizações")}, cadastre cada propriedade e envie a autorização do proprietário ou do arrendatário.</li>
+    <li>Envie cada autorização do <b>SIMAF</b>; elas aparecem em lista compacta (número, fazenda, cidade e vigência). Duplicadas podem ser ocultadas sem apagar o arquivo.</li>
+    <li>Use ${B("Manejo em andamento")} para iniciar e encerrar a saída (o proprietário pode ser avisado) e registre os animais abatidos dentro do SIMAF vigente.</li>
+    <li>Em ${B("Registro de saídas")} o histórico por propriedade fica pronto para o relatório do SIMAF.</li></ol>`);
+  h += ajSec("treino", "Balística, caderneta e timer", "Ferramentas de treino", `<ol>
+    <li>${B("Balística")}: cadastre rifle, luneta e munição em ${B("Rifles, miras e munições")} e veja os cliques de elevação e vento na ${B("Calculadora de tiro")}.</li>
+    <li>${B("Caderneta › Novo alvo")}: fotografe o alvo, marque os furos e registre o grupo em MOA com arma, munição e distância. Acompanhe em ${B("Evolução")}.</li>
+    <li>${B("Caderneta › Cronômetro IPSC")}: sinal de partida, tempo de cada tiro e pontuação da série. Para treinar em casa, ${B("Treino em seco")} com a arma descarregada.</li>
+    ${IOS ? "" : `<li>${B("Caderneta › Desafios")}: dispute o exercício do mês ou desafie um colega para um duelo.</li>`}</ol>`);
+  if (sou || adm) {
+    h += `<h3 class="sec-tit">Para despachantes e instrutores</h3>`;
+    h += ajSec("desp", "Painel do despachante", "Clientes, processos e entrega de documentos", `<ol>
+      <li>Abra ${B("Conta › Despachantes e instrutores")}. O seu painel mostra os clientes vinculados, os documentos que vencem e os pedidos de renovação.</li>
+      <li>Quando o cliente pede renovação, o Ática já pede e confere a documentação. Você vê o que está completo e o que falta.</li>
+      <li>Para entregar um documento pronto (CRAF renovado, guia, protocolo), abra o processo e toque em ${B("Entregar documento")}. Ele entra direto na conta do cliente e o renovado sai da lista de vencimentos.</li>
+      <li>Precisa cadastrar um cliente? Use o cadastro do painel; o cliente fica vinculado a você.</li>
+      <li>Ficha cadastral e declarações prontas do cliente ficam no cartão de cada cliente.</li></ol>
+      <div class="aviso info"><b>Equipe do escritório</b><span class="pequeno">Cada pessoa da equipe tem login próprio, ligado ao mesmo despachante, e vê os mesmos clientes. Para incluir alguém, fale com o Ática pelo WhatsApp. Alterações do cadastro do despachante são feitas pelo responsável.</span></div>`);
+  }
+  if (clube || adm) {
+    h += `<h3 class="sec-tit">Para clubes de tiro</h3>`;
+    h += ajSec("clube", "Módulo do clube", "Estoque, saídas de munição e relatório", `<ol>
+      <li>Abra ${B("Clube de tiro")} no menu. Cadastre ou importe os atiradores do clube e o estoque.</li>
+      <li>Na saída de munição, leia o código da caixa com a câmera do celular. O lote vem junto, como a Polícia Federal exige.</li>
+      <li>Informe a quantidade e o atirador (pelo CR ou código de filiado) e grave.</li>
+      <li>Exporte as vendas do dia ou do período por caixa, produto ou filiado, e gere o relatório.</li></ol>
+      <div class="aviso atencao"><b>Privacidade</b><span class="pequeno">O clube vê só os atiradores que cadastrou ou importou. Quem o clube cadastra não ganha acesso ao Ática sem assinar.</span></div>`);
+  }
+  if (adm) {
+    h += `<h3 class="sec-tit">Equipe do Ática</h3>`;
+    h += ajSec("adm", "Ferramentas da equipe", "Administração e envio em lote", `<ol>
+      <li>${B("Conta › Enviar em lote")}: escolha o cliente e mande vários documentos de uma vez; cada um passa pela leitura automática e o cliente pode ser avisado.</li>
+      <li>${B("Conta › Administração")}: assinantes, uso, erros e conferências pendentes.</li>
+      <li>Documentos mandados pelo cliente no WhatsApp pessoal da equipe: use o envio em lote na conta dele.</li></ol>`);
+  }
+  h += `<div class="opcao" style="margin-top:18px"><div><div class="t">Ainda com dúvida?</div><div class="pequeno">Fale com o Ática pelo WhatsApp ou veja o guia ilustrado no site.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="wpp" href="${wpp}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="${SITE}/ajuda/" target="_blank" rel="noopener">Guia ilustrado</a></div></div>`;
+  c.innerHTML = h;
+  c.querySelector("#aj-volta").onclick = () => irPara("conta", "");
+  c.querySelectorAll("details.aj-sec").forEach((d) => d.addEventListener("toggle", () => { if (d.open) { AJ_ABERTA = d.dataset.aj; c.querySelectorAll("details.aj-sec").forEach((o) => { if (o !== d) o.open = false; }); try { usoReg("tela", "ajuda/" + d.dataset.aj); } catch (e) {} } }));
+  const destinos = [["painel", ""], ["documentos", "acervo"], ["documentos", "guias"], ["documentos", "habitualidade"]];
+  c.querySelectorAll("[data-ajir]").forEach((b) => b.onclick = () => { const x = destinos[+b.dataset.ajir]; irPara(x[0], x[1]); });
+}
 function renderLote(c) {
   const topo = `<button class="voltar-hub" id="lt-volta">‹ Conta</button><div class="topo"><div><h2>Enviar em lote</h2><p>Escolha o cliente e mande vários documentos de uma vez. Cada um passa pela leitura automática.</p></div></div>`;
   if (!(D.assinante && D.assinante.admin)) { c.innerHTML = topo + '<div class="vazio">Disponível só para a equipe do Ática.</div>'; c.querySelector("#lt-volta").onclick = () => irPara("conta", ""); return; }
@@ -3984,7 +4105,7 @@ function renderTela(c, a, primeiro, docs) {
   usoTela();
   if (tela === "admin") return renderAdmin(c);
   if (tela === "desp") return renderDesp(c);
-  if (tela === "lote") return renderLote(c);
+  if (tela === "lote") return renderLote(c); if (tela === "ajuda") return renderAjuda(c);
   if (tela === "clube") { if (typeof renderClube === "function") return renderClube(c); c.innerHTML = '<div class="card">Carregando…</div>'; return; }
   const hub = HUBS[tela];
   if (!hub) { subTela = ""; return renderTela0(c, a, primeiro, docs); }
@@ -4223,6 +4344,7 @@ function renderTela0(c, a, primeiro, docs) {
         <div class="opcao"><div><div class="t">Lembretes no celular</div><div class="pequeno">Aviso 30 dias, 7 dias e no dia de cada vencimento, às 9h.</div></div><input type="checkbox" class="chave" id="ck-lembretes" ${guardar.get("cac_lembretes") !== "0" ? "checked" : ""}></div>` : ""}
         ${D.assinante && D.assinante.admin ? '<div class="opcao"><div><div class="t">Administração</div><div class="pequeno">Assinantes, acessos, uso por função e erros.</div></div><button class="btn sec" id="bt-admin">Abrir</button></div><div class="opcao"><div><div class="t">Enviar em lote</div><div class="pequeno">Mandar vários documentos para a conta de um cliente.</div></div><button class="btn sec" id="bt-lote">Abrir</button></div>' : ""}
         ${offCartao()}
+        <div class="opcao"><div><div class="t">Como usar o Ática</div><div class="pequeno">Passo a passo do app e do WhatsApp, com o que falta você fazer.</div></div><button class="btn sec" id="bt-ajuda">Abrir</button></div>
         <div class="opcao"><div><div class="t">Minha ficha cadastral</div><div class="pequeno">Dados pessoais, endereço, profissão e CR para declarações e requerimentos.</div></div><button class="btn sec" id="bt-ficha">Abrir</button></div>
         <div class="opcao"><div><div class="t">Despachantes e instrutores</div><div class="pequeno">Autorize quem cuida dos seus processos e laudos.</div></div><button class="btn sec" id="bt-desp">Abrir</button></div>
         ${(D.assinante && D.assinante.admin) || (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) ? '<div class="opcao"><div><div class="t">Clube de tiro</div><div class="pequeno">Estoque de munição, saídas pelo celular, atiradores, acervo e relatório.</div></div><button class="btn sec" id="bt-clube">Abrir</button></div>' : ""}
