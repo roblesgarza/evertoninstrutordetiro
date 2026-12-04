@@ -27,7 +27,7 @@
 ]}
 </script>
 <style>
-body{margin:0;background:#09090B}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:#09090B}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:136px}
 a{color:#D4B36A;text-decoration:none}a:hover{color:#EBD39A}
 .lbl{font-family:'Chakra Petch',sans-serif;font-size:12px;letter-spacing:.22em;color:#9A9AA3}.lbl b{color:#D4B36A;font-weight:600}
 .h2{margin:0;font-family:'Chakra Petch',sans-serif;font-size:42px;line-height:1.06;text-transform:uppercase}
@@ -45,7 +45,8 @@ a{color:#D4B36A;text-decoration:none}a:hover{color:#EBD39A}
 .ui{display:inline-block;padding:1px 8px;border:1px solid rgba(212,179,106,.35);border-radius:3px;color:#EBD39A;font-size:14px;font-weight:600;white-space:nowrap}
 .dica{border-left:2px solid #D4B36A;background:#121217;padding:16px 18px;color:#B8B8C0;font-size:15px;line-height:1.6;border-radius:0 4px 4px 0}
 .dica b{color:#EDEDF0}
-.phone{width:290px;max-width:100%;margin:0 auto;border:1px solid rgba(255,255,255,.14);border-radius:38px;background:#0B0B0E;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 6px #141419}
+.phone{position:relative;width:290px;max-width:100%;margin:0 auto 34px;border:1px solid rgba(255,255,255,.14);border-radius:38px;background:#0B0B0E;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 6px #141419}
+.phone::after{content:"Tela ilustrativa · dados fictícios";position:absolute;left:0;right:0;bottom:-34px;text-align:center;font-size:11.5px;letter-spacing:.06em;color:#7C7C86}
 .scr{border-radius:28px;background:#111116;overflow:hidden;min-height:500px;display:flex;flex-direction:column}
 .sbar{display:flex;justify-content:space-between;padding:10px 20px 4px;font-size:11px;color:#9A9AA3}
 .apptop{padding:10px 18px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -77,6 +78,17 @@ a{color:#D4B36A;text-decoration:none}a:hover{color:#EBD39A}
 .doc{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);padding:8px;border-radius:6px;margin-bottom:4px}
 .doc i{width:22px;height:28px;background:#E9EDEF;border-radius:2px;display:block;position:relative}
 .doc i::after{content:"PDF";position:absolute;bottom:3px;left:2px;font-size:7px;font-weight:800;color:#C0392B;font-style:normal}
+.indice{position:sticky;top:var(--hh,74px);z-index:4;background:rgba(9,9,11,.94);border-bottom:1px solid rgba(212,179,106,.14);backdrop-filter:blur(6px)}
+.indice .in{max-width:1200px;margin:0 auto;padding:10px 32px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.indice .in::-webkit-scrollbar{display:none}
+.indice a{flex:0 0 auto;padding:7px 12px;border:1px solid transparent;border-radius:2px;color:#A9A9B1;font-size:13px;white-space:nowrap}
+.indice a span{font-family:'Chakra Petch',sans-serif;color:#D4B36A;margin-right:6px}
+.indice a:hover{color:#EBD39A}
+.indice a.ativo{border-color:rgba(212,179,106,.5);color:#EDEDF0;background:#15151B}
+.copiar{display:inline-flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.copiar a,.copiar button{font:inherit;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:2px;cursor:pointer}
+.copiar a{background:#D4B36A;color:#09090B}
+.copiar button{background:transparent;border:1px solid rgba(212,179,106,.45);color:#EBD39A}
 .chips{display:flex;flex-wrap:wrap;gap:10px}
 .chip{padding:10px 16px;border:1px solid rgba(212,179,106,.3);border-radius:2px;color:#D9D9DE;font-size:14px;background:#0F0F13}
 .chip:hover{border-color:#D4B36A;color:#EBD39A}
@@ -94,22 +106,22 @@ summary::after{content:"+";font-family:'Chakra Petch',sans-serif;color:#D4B36A;f
 details[open] summary::after{content:"–"}
 details p{margin:0;padding:0 22px 20px;color:#B8B8C0;font-size:15px;line-height:1.65}
 @media (max-width:900px){.cap-grid{grid-template-columns:1fr;gap:40px}}
-@media (max-width:720px){h1{font-size:40px!important}.h2{font-size:30px!important}.wrap{padding:0 20px}header>div{padding-left:20px!important;padding-right:20px!important}nav{display:none!important}.cap{padding:64px 0}}
+@media (max-width:720px){h1{font-size:40px!important}.h2{font-size:30px!important}.wrap{padding:0 20px}header>div{padding-left:20px!important;padding-right:20px!important}nav{display:none!important}.cap{padding:64px 0}.sub-h{display:none}header .acts a{padding:9px 12px!important;font-size:13px!important}.indice .in{padding:8px 20px}}
 </style>
 </head>
 <body>
 <div style="font-family:Manrope,system-ui,sans-serif;color:#EDEDF0;background:#09090B;min-height:100%">
 
-  <header style="position:sticky;top:0;z-index:5;background:rgba(9,9,11,.92);border-bottom:1px solid rgba(212,179,106,.16)">
+  <header style="position:sticky;top:0;z-index:5;background:rgba(9,9,11,.97);backdrop-filter:blur(8px);border-bottom:1px solid rgba(212,179,106,.16)">
     <div style="max-width:1280px;margin:0 auto;padding:16px 32px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap">
       <a href="/" style="display:flex;align-items:center;gap:12px;color:#EDEDF0">
         <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="#D4B36A" stroke-width="1.4"/><circle cx="15" cy="15" r="2.6" fill="#D4B36A"/><path d="M15 1v7M15 22v7M1 15h7M22 15h7" stroke="#D4B36A" stroke-width="1.4"/></svg>
-        <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:21px;letter-spacing:.16em">ÁTICA</span><span style="font-size:13px;color:#9A9AA3;letter-spacing:.1em">· COMO USAR</span>
+        <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:21px;letter-spacing:.16em">ÁTICA</span><span class="sub-h" style="font-size:13px;color:#9A9AA3;letter-spacing:.1em">· COMO USAR</span>
       </a>
       <nav style="display:flex;gap:24px;font-size:14px;flex-wrap:wrap" aria-label="Capítulos">
         <a href="#entrar" style="color:#C9C9CF">Primeiros passos</a><a href="#documentos" style="color:#C9C9CF">Documentos</a><a href="#habitualidade" style="color:#C9C9CF">Habitualidade</a><a href="#whatsapp" style="color:#C9C9CF">WhatsApp</a><a href="#duvidas" style="color:#C9C9CF">Dúvidas</a>
       </nav>
-      <div style="display:flex;gap:10px"><a href="/painel/" style="padding:11px 18px;border:1px solid rgba(212,179,106,.35);color:#EDEDF0;font-size:14px;border-radius:2px">Entrar</a><a href="/assinatura/" style="padding:11px 20px;background:#D4B36A;color:#09090B;font-weight:700;font-size:14px;border-radius:2px">Assinar</a></div>
+      <div class="acts" style="display:flex;gap:10px"><a href="/painel/" style="padding:11px 18px;border:1px solid rgba(212,179,106,.35);color:#EDEDF0;font-size:14px;border-radius:2px">Entrar</a><a href="/assinatura/" style="padding:11px 20px;background:#D4B36A;color:#09090B;font-weight:700;font-size:14px;border-radius:2px">Assinar</a></div>
     </div>
   </header>
 
@@ -121,20 +133,12 @@ details p{margin:0;padding:0 22px 20px;color:#B8B8C0;font-size:15px;line-height:
       <p class="intro" style="font-size:19px;max-width:700px">Você pode usar o Ática de dois jeitos, e os dois chegam no mesmo lugar: pelo <b style="color:#EDEDF0">app</b>, fotografando ou enviando o PDF, ou pelo <b style="color:#EDEDF0">WhatsApp</b>, mandando o documento como se fosse para um amigo. Escolha o que for mais fácil para você.</p>
       <div class="duas" style="margin-top:8px">
         <a href="#documentos" class="card" style="border-color:rgba(212,179,106,.35)"><span class="k">CAMINHO 1 · PELO APP</span><h3>Fotografe ou envie o PDF</h3><p>Toque em <span class="ui">Fotografar documento</span> na tela inicial. O Ática lê o documento, confere as datas e coloca cada um no lugar certo.</p></a>
-        <a href="#whatsapp" class="card"><span class="k">CAMINHO 2 · PELO WHATSAPP</span><h3>Mande para o Ática</h3><p>Salve o número <b style="color:#EDEDF0">(17) 99136-4877</b> e mande a foto ou o PDF. Também dá para contar um treino ou pedir um documento seu.</p></a>
-      </div>
-      <div class="chips" style="margin-top:14px">
-        <a class="chip" href="#entrar"><span>01</span>Instalar e entrar</a>
-        <a class="chip" href="#documentos"><span>02</span>CR e CRAFs</a>
-        <a class="chip" href="#guias"><span>03</span>Guias de trânsito</a>
-        <a class="chip" href="#habitualidade"><span>04</span>Habitualidade</a>
-        <a class="chip" href="#whatsapp"><span>05</span>Pelo WhatsApp</a>
-        <a class="chip" href="#avisos"><span>06</span>Avisos e Arquivo</a>
-        <a class="chip" href="#despachante"><span>07</span>Despachante</a>
-        <a class="chip" href="#recursos"><span>08</span>Mais recursos</a>
+        <div class="card"><span class="k">CAMINHO 2 · PELO WHATSAPP</span><h3>Mande para o Ática</h3><p>Salve o número <b style="color:#EDEDF0">(17) 99136-4877</b> e mande a foto ou o PDF. Também dá para contar um treino ou pedir um documento seu. <a href="#whatsapp">Ver como funciona</a>.</p><div class="copiar"><a href="https://wa.me/5517991364877?text=Ol%C3%A1%2C%20quero%20mandar%20meus%20documentos%20para%20o%20%C3%81tica" target="_blank" rel="noopener">Abrir no WhatsApp</a><button type="button" id="copiar-num">Copiar número</button></div></div>
       </div>
     </div>
   </section>
+
+  <div class="indice" aria-label="Índice"><div class="in"><a href="#entrar"><span>01</span>Instalar e entrar</a><a href="#documentos"><span>02</span>CR e CRAFs</a><a href="#guias"><span>03</span>Guias</a><a href="#habitualidade"><span>04</span>Habitualidade</a><a href="#whatsapp"><span>05</span>WhatsApp</a><a href="#avisos"><span>06</span>Avisos e Arquivo</a><a href="#despachante"><span>07</span>Despachante</a><a href="#recursos"><span>08</span>Mais recursos</a><a href="#duvidas"><span>?</span>Dúvidas</a></div></div>
 
   <!-- 01 ENTRAR -->
   <section id="entrar" class="cap">
@@ -213,6 +217,7 @@ details p{margin:0;padding:0 22px 20px;color:#B8B8C0;font-size:15px;line-height:
           <li>Chegou a guia nova? Mande também. <b>A vencida da mesma arma vai sozinha para o Arquivo</b>, sem você precisar apagar nada.</li>
           <li>Na estrada, use o <b>Modo abordagem</b>: CR, CRAF e guia da arma que você está levando, numa tela só, até sem internet.</li>
         </ol>
+        <div class="dica"><b>Modo abordagem em 1 toque:</b> abra <b>Documentos › Modo abordagem</b> e escolha a arma que está com você. Aparecem CR, CRAF e guia válidos, prontos para mostrar. Abra o app uma vez antes de sair de casa: assim os documentos ficam guardados no celular e a tela funciona mesmo sem sinal.</div>
       </div>
       <div class="phone" aria-hidden="true"><div class="scr">
         <div class="sbar"><span>9:41</span><span>▮▮▮</span></div>
@@ -379,5 +384,17 @@ details p{margin:0;padding:0 22px 20px;color:#B8B8C0;font-size:15px;line-height:
     <div style="max-width:1280px;margin:0 auto;padding:34px 32px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:#9A9AA3;font-size:14px"><span>Ática Cursos e Treinamentos · Mirassol/SP</span><span><a href="/">Para atiradores</a> · <a href="/despachantes/">Despachantes</a> · <a href="/everton/">Instrutor</a> · <a href="/privacidade/">Privacidade</a> · <a href="https://wa.me/5517991364877" target="_blank" rel="noopener">WhatsApp</a></span></div>
   </footer>
 </div>
+<script>
+(function(){
+  var hd=document.querySelector('header'),fx=function(){var h=hd.offsetHeight;document.documentElement.style.setProperty('--hh',h+'px');document.documentElement.style.scrollPaddingTop=(h+62)+'px'};fx();addEventListener('resize',fx);
+  var b=document.getElementById('copiar-num');
+  if(b)b.onclick=function(){var n='17991364877',ok=function(){b.textContent='Número copiado';setTimeout(function(){b.textContent='Copiar número'},2000)};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(n).then(ok,function(){prompt('Copie o número:',n)})}else{prompt('Copie o número:',n)}};
+  var links=[].slice.call(document.querySelectorAll('.indice a'));
+  if(!('IntersectionObserver' in window))return;
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){var on=a.getAttribute('href')==='#'+e.target.id;a.classList.toggle('ativo',on);if(on&&a.scrollIntoView){var p=a.parentNode;p.scrollTo({left:a.offsetLeft-p.clientWidth/2+a.clientWidth/2,behavior:'smooth'})}})}})},{rootMargin:'-45% 0px -50% 0px'});
+  links.forEach(function(a){var el=document.querySelector(a.getAttribute('href'));if(el)io.observe(el)});
+})();
+</script>
 </body>
 </html>
