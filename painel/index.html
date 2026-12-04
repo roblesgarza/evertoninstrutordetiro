@@ -2577,6 +2577,43 @@ function admCadLigar(c) {
   };
   c.querySelectorAll("[data-adc-comp]").forEach((b) => b.onclick = async () => { const w = window.open("", "_blank"); let r = null; try { r = await api("admin_comprovante", { id: b.dataset.adcComp }); } catch (e) {} if (r && r.ok && r.url) { if (w) w.location = r.url; else location.href = r.url; } else { if (w) w.close(); alert((r && r.erro) || "Não foi possível abrir o comprovante."); } });
 }
+// ---------- Notas fiscais: compras de armas, munições e acessórios, para consulta (04/12/2026) ----------
+(() => { const i = HUBS.documentos.itens.findIndex((x) => x[0] === "documentos"); HUBS.documentos.itens.splice(i >= 0 ? i + 1 : HUBS.documentos.itens.length, 0, ["notas", "Notas fiscais", "Armas, munições e acessórios: as notas das suas compras, para consultar quando precisar.", "documentos"]); })();
+let NF_FILTRO = "";
+const NF_CATS = { MUNICAO: "Munição", ARMA: "Arma", ACESSORIO: "Acessório", OUTRO: "Outro" };
+function nfCat(d) {
+  const c = String((d.nf && d.nf.categoria) || "").toUpperCase();
+  if (NF_CATS[c]) return c;
+  const t = [d.arma, d.descricao].filter(Boolean).join(" ").toLowerCase();
+  if (/muni[cç]|cartucho|proj[eé]til|espoleta|p[oó]lvora|\b9 ?mm\b|\.380|\.40|\.308|5[,.]56|\.22|calibre 12/.test(t)) return "MUNICAO";
+  if (/pistola|rev[oó]lver|carabina|fuzil|rifle|espingarda/.test(t)) return "ARMA";
+  if (/coldre|luneta|mira|carregador|colete|bota|capa|acess[oó]rio|bandoleira|red ?dot/.test(t)) return "ACESSORIO";
+  return "OUTRO";
+}
+const nfValor = (v) => typeof v === "number" && isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "";
+function renderNotas(c) {
+  const todas = (D.documentos || []).filter((d) => d.tipo === "NOTA_FISCAL" && !d.oculto && d.status !== "substituido").sort((a, b) => String(b.emitido_em || "") < String(a.emitido_em || "") ? -1 : 1);
+  const lista = NF_FILTRO ? todas.filter((d) => nfCat(d) === NF_FILTRO) : todas;
+  const ano = String(D.hoje || "").slice(0, 4);
+  const doAno = todas.filter((d) => String(d.emitido_em || "").slice(0, 4) === ano);
+  const totAno = doAno.reduce((t, d) => t + (d.nf && typeof d.nf.valor_total === "number" ? d.nf.valor_total : 0), 0);
+  const chip = (k, t) => `<button class="btn sec" data-nfcat="${k}" style="min-height:34px;padding:5px 12px${NF_FILTRO === k ? ";border-color:var(--ouro);color:var(--ouro)" : ""}">${t}</button>`;
+  const cartao = (d) => {
+    const n = d.nf || {}, itens = Array.isArray(n.itens) ? n.itens : [];
+    const linhas = itens.slice(0, 4).map((it) => `<div class="pequeno">• ${esc(String(it.descricao || ""))}${it.qtd ? " · " + esc(String(it.qtd)) + " un" : ""}${typeof it.valor === "number" ? " · " + nfValor(it.valor) : ""}</div>`).join("") + (itens.length > 4 ? `<div class="pequeno">e mais ${itens.length - 4} item(ns)</div>` : "");
+    return `<div class="linha" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="t" style="overflow-wrap:anywhere">${esc(n.loja || "Nota fiscal")}</div><div class="pequeno">${[d.emitido_em ? br(d.emitido_em) : "", d.numero ? "NF nº " + esc(d.numero) : ""].filter(Boolean).join(" · ")}</div></div><div style="text-align:right;flex-shrink:0"><span class="etiqueta">${NF_CATS[nfCat(d)]}</span>${typeof n.valor_total === "number" ? `<div class="t" style="margin-top:6px">${nfValor(n.valor_total)}</div>` : ""}</div></div>
+      ${linhas || (d.arma ? `<div class="pequeno">${esc(d.arma)}</div>` : "")}
+      ${d.link ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sec" href="${esc(d.link)}" target="_blank" rel="noopener" style="min-height:34px;padding:5px 12px">Abrir nota</a></div>` : ""}
+    </div>`;
+  };
+  c.innerHTML = maisTopo("Notas fiscais", "As notas das suas compras de armas, munições e acessórios, guardadas para consulta.") + ENVIO_DOC + '<div id="envio"></div>' +
+    `<div class="grade g2" style="margin:14px 0"><div class="card"><div class="rotulo">Notas guardadas</div><div class="grande">${todas.length}</div><div class="pequeno">${todas.length ? "a mais recente de " + (todas[0].emitido_em ? br(todas[0].emitido_em) : "data não lida") : "envie a primeira nota"}</div></div><div class="card"><div class="rotulo">Compras em ${esc(ano)}</div><div class="grande">${totAno ? nfValor(totAno) : "—"}</div><div class="pequeno">${doAno.length} nota(s) no ano</div></div></div>` +
+    (todas.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${chip("", "Todas")}${chip("MUNICAO", "Munição")}${chip("ARMA", "Armas")}${chip("ACESSORIO", "Acessórios")}${chip("OUTRO", "Outros")}</div>` : "") +
+    `<div class="lista">${lista.map(cartao).join("") || `<div class="vazio">${todas.length ? "Nenhuma nota nesta categoria." : "Nenhuma nota fiscal ainda. Fotografe a nota ou envie o PDF acima, ou mande pelo WhatsApp do Ática. Seu despachante também pode colocar a nota na sua conta."}`}</div></div>` +
+    `<div class="aviso info" style="margin-top:14px"><b>Para que serve</b><span class="pequeno">Guardar as notas de compra num lugar só: comprovar a origem de uma arma ou munição, conferir quanto gastou e ter a nota à mão no pedido de registro. A nota da arma também entra no checklist do registro (CRAF). Nota fiscal não vence e não gera aviso.</span></div>`;
+  c.querySelectorAll("[data-nfcat]").forEach((b) => b.onclick = () => { NF_FILTRO = b.dataset.nfcat; render(); });
+}
 // ---------- relatório de habitualidade, modo abordagem, treino em seco, conquistas e agenda ----------
 HUBS.documentos.itens.push(["abordagem", "Modo abordagem", "CR, CRAF e guia da arma que você está levando, numa tela só.", "guias"]);
 HUBS.documentos.itens.push(["relatorio", "Relatório de habitualidade", "Seus treinos e competições dos últimos 12 meses, para imprimir ou salvar em PDF.", "documentos"]);
@@ -3450,7 +3487,7 @@ function dspClientes() {
     <div class="card" style="margin-top:14px"><div class="rotulo">Clientes</div>
       ${P.clientes.length ? `<div class="lista" style="margin-top:10px">${P.clientes.map((c) => { const al = c.docs.filter(venc).length, ab = f && f.t === "cli" && f.id === c.id, np = f && f.t === "novo" && f.id === c.id;
         return `<div class="linha caca-doc" data-cli="${c.id}"><div class="caca-topo"><div><div class="t">${esc(c.nome)}</div><div class="pequeno">${c.docs.length} documento(s)${al ? ' · <span class="cr">' + al + " vencendo ou vencido(s)</span>" : ""}${c.nascimento ? " · " + (fxDiasAniv(c.nascimento) === 0 ? '<b>Aniversário hoje!</b>' : "Aniversário " + fxAniv(c.nascimento) + (fxDiasAniv(c.nascimento) <= 30 ? " (em " + fxDiasAniv(c.nascimento) + " dias)" : "")) + ' <span title="Confira a validade de CR/CRAF antigos pela regra do aniversário">· confira CR/CRAF</span>' : ""}</div></div><a class="wpp" href="https://wa.me/${esc(String(c.whatsapp || "").replace(/\D/g, ""))}" target="_blank" rel="noopener">WhatsApp</a></div>
-          <div class="caca-envia"><button class="btn sec" data-dcli="${c.id}">${ab ? "Ocultar documentos" : "Ver documentos"}</button><button class="btn sec" data-dnovo="${c.id}">Novo processo</button><button class="btn sec" data-dent="${c.id}" data-dentp="">Entregar documentos</button><button class="btn sec" data-dchk="${c.id}">Checklist de pedido</button><button class="btn sec" data-dficha="${c.id}">Ficha cadastral</button><button class="btn sec" data-ddecl="${c.id}">Declarações</button></div>
+          <div class="caca-envia"><button class="btn sec" data-dcli="${c.id}">${ab ? "Ocultar documentos" : "Ver documentos"}</button><button class="btn sec" data-dnovo="${c.id}">Novo processo</button><button class="btn sec" data-dent="${c.id}" data-dentp="">Entregar documentos e notas</button><button class="btn sec" data-dchk="${c.id}">Checklist de pedido</button><button class="btn sec" data-dficha="${c.id}">Ficha cadastral</button><button class="btn sec" data-ddecl="${c.id}">Declarações</button></div>
           ${ab ? `<div class="dsp-docs">${c.docs.length ? c.docs.map(doc).join("") : '<div class="pequeno">Este cliente ainda não guardou documentos.</div>'}</div>` : ""}${typeof dckHtml === "function" ? dckHtml(c, hoje) : ""}
           ${np ? `<div class="dsp-editor"><div class="caca-campos">
               <label>Serviço<select id="dn-tipo">${Object.entries(P.tipos).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
@@ -3692,8 +3729,9 @@ function renderAjuda(c) {
     <li>Na tela ${B("Início")}, toque em ${B("Fotografar documento")} ou ${B("Enviar arquivo ou PDF")}.</li>
     <li>Espere a mensagem <b>“Lendo o documento…”</b>. O Ática identifica o tipo, a arma, o número e a validade.</li>
     <li>O documento entra sozinho no lugar certo: CR no Início, CRAFs em ${B("Documentos › Acervo e CRAFs")}, vencimentos em ${B("Prazos")}.</li>
-    <li>Para abrir o arquivo original quando precisar: ${B("Documentos › Meus documentos")}.</li></ol>
-    <div class="aviso info"><b>O que o Ática reconhece</b><span class="pequeno">CR, CRAF, guia de trânsito, autorização de aquisição, certidão de antecedentes, comprovante de residência, laudos (psicológico e de capacidade técnica), declaração de habitualidade do clube${IOS ? "" : ", CTF do Ibama, SIMAF e autorização de propriedade"}.</span></div>
+    <li>Para abrir o arquivo original quando precisar: ${B("Documentos › Meus documentos")}.</li>
+    <li>Notas fiscais de compra (armas, munições, acessórios) ficam em ${B("Documentos › Notas fiscais")}, com loja, data, valor e itens. Seu despachante também pode colocar a nota na sua conta.</li></ol>
+    <div class="aviso info"><b>O que o Ática reconhece</b><span class="pequeno">CR, CRAF, guia de trânsito, autorização de aquisição, certidão de antecedentes, comprovante de residência, laudos (psicológico e de capacidade técnica), declaração de habitualidade do clube, nota fiscal de compra${IOS ? "" : ", CTF do Ibama, SIMAF e autorização de propriedade"}.</span></div>
     <div class="aviso atencao"><b>Para a leitura sair certa</b><span class="pequeno">Prefira o PDF oficial com QR Code. Se for foto: boa luz, documento inteiro, sem reflexo, um por vez. Documento em nome de outra pessoa não entra na sua conta. Se já estiver na conta, o Ática avisa e não duplica.</span></div>`);
   h += ajSec("wpp", "Usar pelo WhatsApp", "Mandar documentos, contar treinos e pedir arquivos", `<ol>
     <li>Salve o número <b>(17) 99136-4877</b> como “Ática”.</li>
@@ -3743,7 +3781,8 @@ function renderAjuda(c) {
       <li>Quando o cliente pede renovação, o Ática já pede e confere a documentação. Você vê o que está completo e o que falta.</li>
       <li>Para entregar um documento pronto (CRAF renovado, guia, protocolo), abra o processo e toque em ${B("Entregar documento")}. Ele entra direto na conta do cliente e o renovado sai da lista de vencimentos.</li>
       <li>Precisa cadastrar um cliente? Use o cadastro do painel; o cliente fica vinculado a você.</li>
-      <li>Ficha cadastral e declarações prontas do cliente ficam no cartão de cada cliente.</li></ol>
+      <li>Ficha cadastral e declarações prontas do cliente ficam no cartão de cada cliente.</li>
+      <li>Vendeu arma, munição ou acessório? Em ${B("Entregar documentos e notas")} no cartão do cliente, envie a nota fiscal: ela vai para ${B("Documentos › Notas fiscais")} do atirador e ele recebe o aviso no WhatsApp.</li></ol>
       <div class="aviso info"><b>Equipe do escritório</b><span class="pequeno">Cada pessoa da equipe tem login próprio, ligado ao mesmo despachante, e vê os mesmos clientes. Para incluir alguém, fale com o Ática pelo WhatsApp. Alterações do cadastro do despachante são feitas pelo responsável.</span></div>`);
   }
   if (clube || adm) {
@@ -4123,7 +4162,7 @@ function renderTela(c, a, primeiro, docs) {
   else if (tela === "documentos" && subTela === "normas") renderNormas(c);
   else if (tela === "documentos" && subTela === "mapa") renderMapa(c);
   else if (tela === "documentos" && subTela === "checklist") renderChecklist(c);
-  else if (tela === "documentos" && subTela === "abordagem") renderAbordagem(c);
+  else if (tela === "documentos" && subTela === "abordagem") renderAbordagem(c); else if (tela === "documentos" && subTela === "notas") renderNotas(c);
   else if (tela === "documentos" && subTela === "relatorio") renderRelatorio(c);
   else if (tela === "caderneta" && subTela === "seco") renderSeco(c);
   else if (tela === "caderneta" && subTela === "agenda") renderAgenda(c);
@@ -4305,7 +4344,7 @@ function renderTela0(c, a, primeiro, docs) {
     const nomesBusca = { CR: "certificado de registro", CRAF: "craf registro de arma", GT: "guia de transito trafego", EXAME_PSICOLOGICO: "laudo psicologico", EXAME_TECNICO: "capacidade tecnica", RESIDENCIA: "comprovante de residencia", ANTECEDENTES: "antecedentes", AUTORIZACAO: "autorizacao de aquisicao", SIMAF: "simaf manejo", AUT_PROPRIEDADE: "autorizacao proprietario fazenda", CTF: "ctf ibama", OUTRO: "outro" };
     if (DB.q.trim()) { const bq = cacaSemAc(DB.q.trim()); docs = docs.filter((d) => cacaSemAc([d.descricao, d.arma, d.numero, d.nome_tipo, d.destino, d.tipo, nomesBusca[d.tipo]].filter(Boolean).join(" ")).includes(bq)); }
     const ordem = ["CR", "IDENTIDADE", "EXAME_PSICOLOGICO", "EXAME_TECNICO", "ANTECEDENTES", "RESIDENCIA", "RESID_TERCEIRO", "SEGUNDO_ENDERECO", "OCUPACAO", "DECL_IDONEIDADE", "DSA", "FILIACAO", "CRAF", "AUTORIZACAO", "NOTA_FISCAL", "GT", "TAXA", "CTF", "SIMAF", "AUT_PROPRIEDADE", "CAR", "OUTRO"];
-    const nomes = { CR: "Certificado de Registro", EXAME_PSICOLOGICO: "Laudo psicológico", EXAME_TECNICO: "Capacidade técnica", CRAF: "CRAFs", AUTORIZACAO: "Autorizações de aquisição", GT: "Guias de trânsito", OUTRO: "Outros", CTF: "CTF do Ibama", SIMAF: "Autorizações de manejo (SIMAF)", AUT_PROPRIEDADE: "Autorizações de proprietários", CAR: "CAR das propriedades", ANTECEDENTES: "Antecedentes criminais", IDENTIDADE: "Documento de identificação", RESIDENCIA: "Comprovante de residência", RESID_TERCEIRO: "Residência em nome de terceiro", SEGUNDO_ENDERECO: "Segundo endereço de guarda", OCUPACAO: "Ocupação lícita (IR, holerite)", DECL_IDONEIDADE: "Declaração de idoneidade", DSA: "Segurança do acervo (DSA)", FILIACAO: "Filiação ao clube", NOTA_FISCAL: "Notas fiscais das armas", TAXA: "Comprovantes de taxa" };
+    const nomes = { CR: "Certificado de Registro", EXAME_PSICOLOGICO: "Laudo psicológico", EXAME_TECNICO: "Capacidade técnica", CRAF: "CRAFs", AUTORIZACAO: "Autorizações de aquisição", GT: "Guias de trânsito", OUTRO: "Outros", CTF: "CTF do Ibama", SIMAF: "Autorizações de manejo (SIMAF)", AUT_PROPRIEDADE: "Autorizações de proprietários", CAR: "CAR das propriedades", ANTECEDENTES: "Antecedentes criminais", IDENTIDADE: "Documento de identificação", RESIDENCIA: "Comprovante de residência", RESID_TERCEIRO: "Residência em nome de terceiro", SEGUNDO_ENDERECO: "Segundo endereço de guarda", OCUPACAO: "Ocupação lícita (IR, holerite)", DECL_IDONEIDADE: "Declaração de idoneidade", DSA: "Segurança do acervo (DSA)", FILIACAO: "Filiação ao clube", NOTA_FISCAL: "Notas fiscais", TAXA: "Comprovantes de taxa" };
     const temLaudo = (t) => docsTodos.some((d) => d.tipo === t);
     c.innerHTML = `<div class="topo"><div><h2>Documentos</h2><p>Fotografe ou envie o documento: a gente lê, guarda e a nossa equipe confere. Se preferir, mande pelo WhatsApp.</p></div>
         <div class="acoes"><button class="btn" id="bt-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Fotografar documento</button><button class="btn sec" id="bt-arquivo">Enviar arquivo ou PDF</button></div></div>
@@ -4426,7 +4465,7 @@ async function enviarDocumento(base64, mime) {
   if (tela === "caca" && cacaDocAlvo && cacaDocAlvo.lista) { subTela = cacaDocAlvo.volta || "propriedades"; cacaDocAlvo = null; montarMenu(); render(); }
   else if (tela === "caca" && cacaDocAlvo) { const C = cacaLer(), al = cacaDocAlvo, ch = CACA_GERAL.includes(al.k) ? "_" : al.prop; C.docs = C.docs || {}; C.docs[ch] = C.docs[ch] || {}; (C.docs[ch][al.k] = C.docs[ch][al.k] || []).push({ em: new Date().toISOString(), tipo: r.nome_tipo || "" }); if (al.ctf && r.validade && (!C.ctf || r.validade > C.ctf)) C.ctf = r.validade; cacaGravar(C); cacaDocAlvo = null; if (al.ctf) subTela = "ctf"; else { cacaPasta = al.prop; subTela = "propriedades"; } montarMenu(); render(); window.scrollTo(0, 0); }
   else { tela = "documentos"; montarMenu(); render(); }
-  statusEnvio(`<div class="aviso ${r.vencido ? "atencao" : "info"}"><b>${esc(r.nome_tipo[0].toUpperCase() + r.nome_tipo.slice(1))} recebido ✓</b><span class="pequeno">${r.arma ? esc(r.arma) + " · " : ""}${r.validade ? (r.vencido ? "venceu em " : "válido até ") + br(r.validade) : "sem validade lida"} · a nossa equipe vai conferir.</span></div>`);
+  statusEnvio(`<div class="aviso ${r.vencido ? "atencao" : "info"}"><b>${esc(r.nome_tipo[0].toUpperCase() + r.nome_tipo.slice(1))} recebido ✓</b><span class="pequeno">${r.arma ? esc(r.arma) + " · " : ""}${r.validade ? (r.vencido ? "venceu em " : "válido até ") + br(r.validade) : (r.nome_tipo === "nota fiscal" ? "guardada em Documentos › Notas fiscais" : "sem validade lida")} · a nossa equipe vai conferir.</span></div>`);
 }
 async function fotografar() {
   if (!NATIVO) return $("#arq-camera").click();
