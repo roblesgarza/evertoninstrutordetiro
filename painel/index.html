@@ -2614,6 +2614,130 @@ function renderNotas(c) {
     `<div class="aviso info" style="margin-top:14px"><b>Para que serve</b><span class="pequeno">Guardar as notas de compra num lugar só: comprovar a origem de uma arma ou munição, conferir quanto gastou e ter a nota à mão no pedido de registro. A nota da arma também entra no checklist do registro (CRAF). Nota fiscal não vence e não gera aviso.</span></div>`;
   c.querySelectorAll("[data-nfcat]").forEach((b) => b.onclick = () => { NF_FILTRO = b.dataset.nfcat; render(); });
 }
+// ---------- munição e equipamentos: estoque de munição, recarga, acessórios e configuração das armas (06/12/2026) ----------
+(() => { const i = HUBS.documentos.itens.findIndex((x) => x[0] === "notas"); const ic = i >= 0 ? HUBS.documentos.itens[i][3] : "documentos"; HUBS.documentos.itens.splice(i >= 0 ? i + 1 : HUBS.documentos.itens.length, 0, ["estoque", "Munição e equipamentos", "Estoque de munição e recarga, acessórios e a configuração de cada arma.", ic]); })();
+let EST = null, EST_ABA = "municao", EST_FORM = null, EST_HIST = "", EST_CARREGANDO = false;
+const EST_ABAS = [["municao", "Munição"], ["recarga", "Recarga"], ["acessorio", "Acessórios"], ["armas", "Minhas armas"]];
+const EST_REC_CAT = { POLVORA: ["Pólvora", "g"], ESPOLETA: ["Espoleta", "un"], ESTOJO: ["Estojo", "un"], PROJETIL: ["Projétil", "un"], OUTRO: ["Outro material", "un"] };
+const EST_ACE_CAT = { MIRA: "Luneta / mira telescópica", DOT: "Red dot / holográfica", LANTERNA: "Lanterna", TELEMETRO: "Telêmetro", LASER: "Laser", BIPE: "Bipé / apoio", FREIO: "Freio de boca / supressor", CARREGADOR: "Carregador extra", COLDRE: "Coldre", CASE: "Case / maleta", LIMPEZA: "Kit de limpeza", OUTRO: "Outro" };
+const EST_MOT = { compra: "Compra", treino: "Treino", competicao: "Competição", recarga: "Usado na recarga", producao: "Produzido na recarga", doacao: "Transferência", perda: "Perda / descarte", ajuste: "Ajuste de contagem", saldo_inicial: "Saldo inicial", manutencao: "Manutenção" };
+const estNum = (n, u) => (Math.round(Number(n || 0) * 1000) / 1000).toLocaleString("pt-BR") + (u ? " " + u : "");
+function estUn(it) { const d = it.dados || {}; if (it.tipo === "municao") return "un"; if (it.tipo === "recarga") return d.unidade || (EST_REC_CAT[d.categoria] || EST_REC_CAT.OUTRO)[1]; return "un"; }
+function estSaldo(id) { return ((EST && EST.movimentos) || []).filter((m) => m.item_id === id).reduce((t, m) => t + Number(m.qtd || 0), 0); }
+function estNome(it) { const d = it.dados || {}; if (it.tipo === "municao") return [d.calibre, d.marca, d.tipo_projetil, d.grain ? d.grain + " gr" : ""].filter(Boolean).join(" · ") || d.nome || "Munição"; if (it.tipo === "recarga") return [(EST_REC_CAT[d.categoria] || EST_REC_CAT.OUTRO)[0], d.marca, d.nome, d.calibre].filter(Boolean).join(" · "); return [d.nome || EST_ACE_CAT[d.categoria] || "Acessório", d.marca, d.modelo].filter(Boolean).join(" · "); }
+function estArmas() { return ((D && D.documentos) || []).filter((d) => d.tipo === "CRAF" && !d.oculto && d.status !== "substituido").map((d) => ({ id: d.id, nome: String(d.arma || "Arma").slice(0, 70), calibre: d.calibre || ((String(d.arma || "").match(/\b(\.?\d{2,3}(?:[.,]\d+)?\s?(?:mm|acp|auto|spl|special|magnum|win|rem|lr|s&w|sw|gauge|ga)?|9x19|\d{1,2}\s?ga)\b/i) || [])[0] || "") })); }
+function estNotas() { return ((D && D.documentos) || []).filter((d) => d.tipo === "NOTA_FISCAL" && !d.oculto && d.status !== "substituido"); }
+async function estCarregar(forcar) {
+  if (EST_CARREGANDO || (EST && !forcar)) return; EST_CARREGANDO = true;
+  try { const r = await api("estoque"); if (r && r.ok) EST = { itens: r.itens || [], movimentos: r.movimentos || [] }; else if (!EST) EST = { itens: [], movimentos: [], erro: (r && r.erro) || "Não consegui carregar agora." }; } catch { if (!EST) EST = { itens: [], movimentos: [], erro: "Sem conexão agora." }; }
+  EST_CARREGANDO = false; if (tela === "documentos" && subTela === "estoque") render();
+}
+function estOpt(obj, sel) { return Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(Array.isArray(v) ? v[0] : v)}</option>`).join(""); }
+function estFormItem(f) {
+  const it = f.id ? EST.itens.find((x) => x.id === f.id) : null, d = (it && it.dados) || f.pre || {}, tipo = it ? it.tipo : f.tipo;
+  const v = (k) => esc(d[k] || ""), armas = estArmas(), notas = estNotas();
+  const notaSel = `<label>Nota fiscal (opcional)<select data-ef="documento_id"><option value="">—</option>${notas.map((n) => `<option value="${n.id}"${d.documento_id === n.id ? " selected" : ""}>${esc(((n.nf && n.nf.loja) || "Nota") + (n.emitido_em ? " · " + br(n.emitido_em) : "") + (n.numero ? " · nº " + n.numero : ""))}</option>`).join("")}</select></label>`;
+  let campos = "";
+  if (tipo === "municao") campos = `<label>Calibre<input data-ef="calibre" value="${v("calibre")}" placeholder="9mm, .380, .40, 12ga, .308"></label><label>Marca<input data-ef="marca" value="${v("marca")}" placeholder="CBC, Magtech, recarga própria"></label><label>Tipo de projétil<input data-ef="tipo_projetil" value="${v("tipo_projetil")}" placeholder="ETOG, EXPO, chumbo, CHOG"></label><label>Peso (grains)<input data-ef="grain" inputmode="decimal" value="${v("grain")}"></label><label>Lote<input data-ef="lote" value="${v("lote")}"></label>`;
+  else if (tipo === "recarga") campos = `<label>Material<select data-ef="categoria">${estOpt(EST_REC_CAT, d.categoria || "POLVORA")}</select></label><label>Marca<input data-ef="marca" value="${v("marca")}" placeholder="CBC, Hodgdon, IMR"></label><label>Nome / modelo<input data-ef="nome" value="${v("nome")}" placeholder="ex.: 216, espoleta pistola, ogival 124gr"></label><label>Calibre (se for o caso)<input data-ef="calibre" value="${v("calibre")}"></label><label>Unidade<select data-ef="unidade">${estOpt({ g: "gramas (g)", kg: "quilos (kg)", gr: "grains (gr)", lb: "libras (lb)", un: "unidades" }, d.unidade || (EST_REC_CAT[d.categoria || "POLVORA"] || EST_REC_CAT.OUTRO)[1])}</select></label><label>Lote<input data-ef="lote" value="${v("lote")}"></label>`;
+  else campos = `<label>Tipo<select data-ef="categoria">${estOpt(EST_ACE_CAT, d.categoria || "MIRA")}</select></label><label>Nome<input data-ef="nome" value="${v("nome")}" placeholder="ex.: Luneta 3-9x40"></label><label>Marca<input data-ef="marca" value="${v("marca")}"></label><label>Modelo<input data-ef="modelo" value="${v("modelo")}"></label><label>Instalado na arma<select data-ef="arma_id"><option value="">Nenhuma (guardado)</option>${armas.map((a) => `<option value="${a.id}"${d.arma_id === a.id ? " selected" : ""}>${esc(a.nome)}</option>`).join("")}</select></label><label>Aumento / alcance<input data-ef="aumento" value="${v("aumento")}" placeholder="3-9x, 1x, 600 m"></label><label>Montagem / trilho<input data-ef="montagem" value="${v("montagem")}" placeholder="picatinny, weaver, 30mm"></label><label>Zerada em<input data-ef="zerada" value="${v("zerada")}" placeholder="ex.: 50 m"></label><label>Nº de série<input data-ef="serie" value="${v("serie")}"></label><label>Garantia até<input type="date" data-ef="garantia_ate" value="${v("garantia_ate")}"></label>`;
+  const ini = it ? "" : `<label>${tipo === "acessorio" ? "Quantidade" : "Quantidade que você tem hoje"}<input data-ef-qtd inputmode="decimal" value="${esc(f.qtd || (tipo === "acessorio" ? "1" : ""))}" placeholder="0"></label>`;
+  return `<div class="card" style="margin-bottom:12px"><div class="t" style="margin-bottom:8px">${it ? "Editar" : "Novo"} ${tipo === "municao" ? "item de munição" : tipo === "recarga" ? "material de recarga" : "acessório"}</div><div class="grade g2">${campos}${ini}<label>Estoque mínimo (aviso)<input data-ef="minimo" inputmode="decimal" value="${v("minimo")}"></label><label>Valor pago (R$)<input data-ef="valor" inputmode="decimal" value="${v("valor")}"></label>${notaSel}<label>Onde guarda<input data-ef="local" value="${v("local")}"></label></div><label>Observações<input data-ef="obs" value="${v("obs")}"></label><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-est="salvar">Salvar</button><button class="btn sec" data-est="cancelar">Cancelar</button></div><div class="pequeno" data-est-msg style="margin-top:6px"></div></div>`;
+}
+function estFormMov(f) {
+  const it = EST.itens.find((x) => x.id === f.item_id); if (!it) return "";
+  const ent = f.sentido === "entrada", mot = ent ? ["compra", "ajuste", "doacao", "producao"] : it.tipo === "recarga" ? ["recarga", "perda", "ajuste", "doacao"] : ["treino", "competicao", "perda", "ajuste", "doacao", "manutencao"];
+  const notas = estNotas();
+  return `<div class="card" style="margin-bottom:12px"><div class="t">${ent ? "Entrada" : "Saída / uso"}: ${esc(estNome(it))}</div><div class="pequeno" style="margin-bottom:8px">Saldo atual: ${estNum(estSaldo(it.id), estUn(it))}</div><div class="grade g2"><label>Quantidade (${esc(estUn(it))})<input data-em="qtd" inputmode="decimal" placeholder="0"></label><label>Motivo<select data-em="motivo">${mot.map((m) => `<option value="${m}">${EST_MOT[m]}</option>`).join("")}</select></label><label>Data<input type="date" data-em="data" value="${esc(String(D.hoje || "").slice(0, 10))}"></label>${ent ? `<label>Nota fiscal (opcional)<select data-em="documento_id"><option value="">—</option>${notas.map((n) => `<option value="${n.id}">${esc(((n.nf && n.nf.loja) || "Nota") + (n.emitido_em ? " · " + br(n.emitido_em) : ""))}</option>`).join("")}</select></label>` : ""}</div><label>Observação<input data-em="obs" placeholder="${ent ? "ex.: loja, lote" : "ex.: treino no clube, prova IPSC"}"></label><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-est="lancar">Lançar</button><button class="btn sec" data-est="cancelar">Cancelar</button></div><div class="pequeno" data-est-msg style="margin-top:6px"></div></div>`;
+}
+function estFormRecarga() {
+  const mun = EST.itens.filter((x) => x.tipo === "municao"), mat = EST.itens.filter((x) => x.tipo === "recarga");
+  const selMat = (cat, rot) => { const l = mat.filter((x) => (x.dados || {}).categoria === cat); return `<label>${rot}<select data-er-${cat.toLowerCase()}><option value="">— não usei / não controlo —</option>${l.map((x) => `<option value="${x.id}">${esc(estNome(x))} (${estNum(estSaldo(x.id), estUn(x))})</option>`).join("")}</select></label>`; };
+  return `<div class="card" style="margin-bottom:12px"><div class="t" style="margin-bottom:4px">Registrar uma recarga</div><div class="pequeno" style="margin-bottom:8px">A munição produzida entra no estoque e o material usado sai automaticamente.</div><div class="grade g2"><label>Munição produzida<select data-er-mun>${mun.map((x) => `<option value="${x.id}">${esc(estNome(x))}</option>`).join("")}<option value="">+ cadastrar depois</option></select></label><label>Quantas munições<input data-er-qtd inputmode="numeric" placeholder="ex.: 100"></label>${selMat("POLVORA", "Pólvora")}<label>Carga por munição (mesma unidade da pólvora)<input data-er-carga inputmode="decimal" placeholder="ex.: 0,3 g"></label>${selMat("ESPOLETA", "Espoleta")}${selMat("PROJETIL", "Projétil")}${selMat("ESTOJO", "Estojo novo (só se usou estojo novo)")}<label>Data<input type="date" data-er-data value="${esc(String(D.hoje || "").slice(0, 10))}"></label></div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-est="recarga-ok">Registrar recarga</button><button class="btn sec" data-est="cancelar">Cancelar</button></div><div class="pequeno" data-est-msg style="margin-top:6px"></div></div>`;
+}
+function estCartao(it) {
+  const d = it.dados || {}, sal = estSaldo(it.id), un = estUn(it), min = Number(String(d.minimo || "").replace(",", ".")) || 0, baixo = min && sal <= min;
+  const arma = d.arma_id ? estArmas().find((a) => a.id === d.arma_id) : null;
+  const sub = it.tipo === "acessorio" ? [arma ? "Instalado: " + arma.nome : "Guardado", d.aumento, d.zerada ? "zerada em " + d.zerada : "", d.garantia_ate ? "garantia até " + br(d.garantia_ate) : ""].filter(Boolean).join(" · ") : [d.lote ? "lote " + d.lote : "", d.local].filter(Boolean).join(" · ");
+  const hist = EST_HIST === it.id ? `<div style="border-top:1px solid var(--linha,#333);margin-top:6px;padding-top:6px">${EST.movimentos.filter((m) => m.item_id === it.id).slice(0, 30).map((m) => `<div class="pequeno" style="display:flex;justify-content:space-between;gap:8px"><span>${br(m.data)} · ${esc(EST_MOT[m.motivo] || m.motivo)}${m.origem === "whatsapp" ? " · via WhatsApp" : ""}${m.obs ? " · " + esc(m.obs) : ""}</span><span style="white-space:nowrap">${Number(m.qtd) > 0 ? "+" : ""}${estNum(m.qtd)} <button class="btn sec" data-est="apagar-mov" data-id="${m.id}" style="min-height:24px;padding:0 6px" title="Apagar lançamento">×</button></span></div>`).join("") || '<div class="pequeno">Sem lançamentos.</div>'}</div>` : "";
+  const bt = (a, t) => `<button class="btn sec" data-est="${a}" data-id="${it.id}" style="min-height:34px;padding:5px 12px">${t}</button>`;
+  return `<div class="linha" style="flex-direction:column;align-items:stretch;gap:6px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="t" style="overflow-wrap:anywhere">${esc(estNome(it))}</div>${sub ? `<div class="pequeno">${esc(sub)}</div>` : ""}</div><div style="text-align:right;flex-shrink:0"><div class="t"${baixo ? ' style="color:var(--alerta,#e5484d)"' : ""}>${estNum(sal, un)}</div>${baixo ? '<span class="etiqueta">abaixo do mínimo</span>' : ""}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">${bt("entrada", "+ Entrada")}${bt("saida", it.tipo === "acessorio" ? "− Saída" : "− Usei")}${bt("hist", EST_HIST === it.id ? "Fechar histórico" : "Histórico")}${bt("editar", "Editar")}${bt("apagar", "Apagar")}</div>${hist}</div>`;
+}
+function estArmasView() {
+  const armas = estArmas();
+  if (!armas.length) return `<div class="vazio">Nenhuma arma no acervo ainda. Cadastre o CRAF em Documentos › Acervo e CRAFs e depois configure aqui as miras e acessórios de cada uma.</div>`;
+  return armas.map((a) => {
+    const aces = EST.itens.filter((x) => x.tipo === "acessorio" && (x.dados || {}).arma_id === a.id);
+    const cal = String(a.calibre || "").toLowerCase().replace(/\s/g, ""), mun = cal ? EST.itens.filter((x) => x.tipo === "municao" && String((x.dados || {}).calibre || "").toLowerCase().replace(/\s/g, "").includes(cal.replace(/^\./, ""))) : [];
+    const totMun = mun.reduce((t, x) => t + estSaldo(x.id), 0);
+    return `<div class="linha" style="flex-direction:column;align-items:stretch;gap:6px"><div class="t">${esc(a.nome)}</div>${a.calibre ? `<div class="pequeno">Calibre ${esc(a.calibre)} · munição em estoque: ${estNum(totMun, "un")}</div>` : ""}<div>${aces.map((x) => `<div class="pequeno">• ${esc(EST_ACE_CAT[(x.dados || {}).categoria] || "Acessório")}: ${esc(estNome(x))}${(x.dados || {}).zerada ? " · zerada em " + esc(x.dados.zerada) : ""}</div>`).join("") || '<div class="pequeno">Sem mira ou acessório cadastrado.</div>'}</div><div><button class="btn sec" data-est="ace-arma" data-id="${a.id}" style="min-height:34px;padding:5px 12px">+ Mira ou acessório nesta arma</button></div></div>`;
+  }).join("");
+}
+function renderEstoque(c) {
+  if (!EST) { estCarregar(); c.innerHTML = maisTopo("Munição e equipamentos", "Estoque de munição e recarga, acessórios e a configuração de cada arma.") + '<div class="card"><div class="pequeno">Carregando seu estoque…</div></div>'; return; }
+  const itens = EST.itens, tipo = EST_ABA === "armas" ? "acessorio" : EST_ABA;
+  const mun = itens.filter((x) => x.tipo === "municao"), totMun = mun.reduce((t, x) => t + estSaldo(x.id), 0);
+  const baixos = itens.filter((x) => { const m = Number(String((x.dados || {}).minimo || "").replace(",", ".")) || 0; return m && estSaldo(x.id) <= m; });
+  const usados = new Set([...itens.map((x) => (x.dados || {}).documento_id), ...EST.movimentos.map((m) => m.documento_id)].filter(Boolean));
+  const nfPend = estNotas().filter((n) => !usados.has(n.id) && ["MUNICAO", "ACESSORIO"].includes(nfCat(n)) && ((EST_ABA === "municao" && nfCat(n) === "MUNICAO") || (EST_ABA === "acessorio" && nfCat(n) === "ACESSORIO") || (EST_ABA === "recarga" && nfCat(n) === "MUNICAO")));
+  const chip = (k, t) => `<button class="btn sec" data-estaba="${k}" style="min-height:34px;padding:5px 12px${EST_ABA === k ? ";border-color:var(--ouro);color:var(--ouro)" : ""}">${t}</button>`;
+  let form = "";
+  if (EST_FORM && EST_FORM.modo === "item") form = estFormItem(EST_FORM); else if (EST_FORM && EST_FORM.modo === "mov") form = estFormMov(EST_FORM); else if (EST_FORM && EST_FORM.modo === "recarga") form = estFormRecarga();
+  const lista = EST_ABA === "armas" ? estArmasView() : (itens.filter((x) => x.tipo === tipo).map(estCartao).join("") || `<div class="vazio">${EST_ABA === "municao" ? "Nenhuma munição cadastrada. Toque em “Novo item” e informe o calibre e quanto você tem hoje." : EST_ABA === "recarga" ? "Controle aqui pólvora, espoletas, estojos e projéteis, se você recarrega." : "Cadastre lunetas, red dots, lanternas, telêmetros e outros acessórios, e diga em qual arma cada um está."}</div>`);
+  c.innerHTML = maisTopo("Munição e equipamentos", "Estoque de munição e recarga, acessórios e a configuração de cada arma.") +
+    (EST.erro ? `<div class="aviso info" style="margin-bottom:12px"><span class="pequeno">${esc(EST.erro)}</span></div>` : "") +
+    `<div class="grade g2" style="margin:14px 0"><div class="card"><div class="rotulo">Munição em estoque</div><div class="grande">${estNum(totMun)}</div><div class="pequeno">${mun.length} tipo(s) cadastrado(s)</div></div><div class="card"><div class="rotulo">Abaixo do mínimo</div><div class="grande">${baixos.length}</div><div class="pequeno">${baixos.length ? esc(baixos.slice(0, 2).map(estNome).join(", ")) : "tudo em dia"}</div></div></div>` +
+    `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${EST_ABAS.map(([k, t]) => chip(k, t)).join("")}</div>` +
+    (EST_ABA !== "armas" ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn" data-est="novo">+ Novo ${EST_ABA === "municao" ? "item de munição" : EST_ABA === "recarga" ? "material" : "acessório"}</button>${EST_ABA === "recarga" ? '<button class="btn sec" data-est="recarga">Registrar uma recarga</button>' : ""}</div>` : "") +
+    (nfPend.length && EST_ABA !== "armas" ? `<div class="card" style="margin-bottom:12px"><div class="rotulo">Notas fiscais para lançar no estoque</div>${nfPend.slice(0, 5).map((n) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span class="pequeno">${esc(((n.nf && n.nf.loja) || "Nota") + (n.emitido_em ? " · " + br(n.emitido_em) : ""))}${n.nf && Array.isArray(n.nf.itens) && n.nf.itens[0] ? " · " + esc(String(n.nf.itens[0].descricao || "").slice(0, 50)) : ""}</span><button class="btn sec" data-est="da-nota" data-id="${n.id}" style="min-height:34px;padding:5px 12px">Lançar</button></div>`).join("")}</div>` : "") +
+    form + `<div class="lista">${lista}</div>` +
+    `<div class="aviso info" style="margin-top:14px"><b>Também pelo WhatsApp</b><span class="pequeno">Mande para o WhatsApp do Ática, do seu jeito: “usei 50 de 9mm no treino”, “comprei 200 espoletas” ou “recarreguei 100 de .40”. O Ática lança no seu estoque e responde com o saldo.</span></div>`;
+  c.querySelectorAll("[data-estaba]").forEach((b) => b.onclick = () => { EST_ABA = b.dataset.estaba; EST_FORM = null; EST_HIST = ""; render(); });
+  const msg = (t) => { const e = c.querySelector("[data-est-msg]"); if (e) e.textContent = t; };
+  const num = (v) => Number(String(v || "").replace(/\./g, "").replace(",", ".")) || 0;
+  const numD = (v) => Number(String(v || "").replace(",", ".")) || 0;
+  c.querySelectorAll("[data-est]").forEach((b) => b.onclick = async () => {
+    const a = b.dataset.est, id = b.dataset.id;
+    if (a === "novo") { EST_FORM = { modo: "item", tipo: EST_ABA }; return render(); }
+    if (a === "recarga") { EST_FORM = { modo: "recarga" }; return render(); }
+    if (a === "cancelar") { EST_FORM = null; return render(); }
+    if (a === "hist") { EST_HIST = EST_HIST === id ? "" : id; return render(); }
+    if (a === "editar") { const it = itens.find((x) => x.id === id); EST_FORM = { modo: "item", id, tipo: it && it.tipo }; return render(); }
+    if (a === "entrada" || a === "saida") { EST_FORM = { modo: "mov", item_id: id, sentido: a }; return render(); }
+    if (a === "ace-arma") { EST_ABA = "acessorio"; EST_FORM = { modo: "item", tipo: "acessorio", pre: { arma_id: id } }; return render(); }
+    if (a === "da-nota") { const n = estNotas().find((x) => x.id === id), it0 = (n && n.nf && Array.isArray(n.nf.itens) && n.nf.itens[0]) || {}; EST_FORM = { modo: "item", tipo: EST_ABA === "armas" ? "acessorio" : EST_ABA, pre: { documento_id: id, nome: String(it0.descricao || "").slice(0, 80), calibre: ((String(it0.descricao || "").match(/(\.?\d{2,3}(?:[.,]\d+)?\s?(?:mm|acp|auto|spl|win|rem|lr)?|\d{1,2}\s?ga)/i) || [])[0] || ""), valor: it0.valor != null ? String(it0.valor) : "" }, qtd: it0.qtd ? String(it0.qtd) : "" }; return render(); }
+    if (a === "apagar") { if (!confirm("Apagar este item e todo o histórico dele?")) return; await api("estoque", { op: "apagar_item", id }); return estCarregar(true); }
+    if (a === "apagar-mov") { if (!confirm("Apagar este lançamento?")) return; await api("estoque", { op: "apagar_mov", id }); return estCarregar(true); }
+    if (a === "salvar") {
+      const dados = {}; c.querySelectorAll("[data-ef]").forEach((e) => { if (e.value !== "") dados[e.dataset.ef] = e.value; });
+      const q = c.querySelector("[data-ef-qtd]"); b.disabled = true; msg("Salvando…");
+      const r = await api("estoque", { op: "salvar_item", id: EST_FORM.id, tipo: EST_FORM.tipo, dados, qtd_inicial: q ? numD(q.value) : 0 });
+      b.disabled = false; if (!r || !r.ok) return msg((r && r.erro) || "Não consegui salvar agora.");
+      EST_FORM = null; return estCarregar(true);
+    }
+    if (a === "lancar") {
+      const g = (k) => { const e = c.querySelector(`[data-em="${k}"]`); return e ? e.value : ""; };
+      let q = Math.abs(numD(g("qtd"))); if (!q) return msg("Informe a quantidade.");
+      if (EST_FORM.sentido === "saida") q = -q; b.disabled = true; msg("Lançando…");
+      const r = await api("estoque", { op: "mover", item_id: EST_FORM.item_id, qtd: q, motivo: g("motivo"), data: g("data"), obs: g("obs"), documento_id: g("documento_id") || undefined });
+      b.disabled = false; if (!r || !r.ok) return msg((r && r.erro) || "Não consegui lançar agora.");
+      EST_FORM = null; return estCarregar(true);
+    }
+    if (a === "recarga-ok") {
+      const g = (s) => { const e = c.querySelector(s); return e ? e.value : ""; };
+      const n = Math.round(num(g("[data-er-qtd]"))); if (!n) return msg("Informe quantas munições você recarregou.");
+      const data = g("[data-er-data]"), munId = g("[data-er-mun]"), carga = numD(g("[data-er-carga]"));
+      const ops = [];
+      if (munId) ops.push({ item_id: munId, qtd: n, motivo: "producao" });
+      const pol = g("[data-er-polvora]"); if (pol && carga) ops.push({ item_id: pol, qtd: -Math.round(n * carga * 1000) / 1000, motivo: "recarga" });
+      for (const k of ["espoleta", "projetil", "estojo"]) { const v = g(`[data-er-${k}]`); if (v) ops.push({ item_id: v, qtd: -n, motivo: "recarga" }); }
+      if (!ops.length) return msg("Escolha a munição produzida ou algum material usado.");
+      b.disabled = true; msg("Registrando…");
+      for (const o of ops) { const r = await api("estoque", { op: "mover", data, obs: `recarga de ${n} munições`, ...o }); if (!r || !r.ok) { b.disabled = false; return msg((r && r.erro) || "Parte da recarga não foi lançada. Confira o histórico."); } }
+      EST_FORM = null; return estCarregar(true);
+    }
+  });
+}
 // ---------- relatório de habitualidade, modo abordagem, treino em seco, conquistas e agenda ----------
 HUBS.documentos.itens.push(["abordagem", "Modo abordagem", "CR, CRAF e guia da arma que você está levando, numa tela só.", "guias"]);
 HUBS.documentos.itens.push(["relatorio", "Relatório de habitualidade", "Seus treinos e competições dos últimos 12 meses, para imprimir ou salvar em PDF.", "documentos"]);
@@ -4163,6 +4287,7 @@ function renderTela(c, a, primeiro, docs) {
   else if (tela === "documentos" && subTela === "mapa") renderMapa(c);
   else if (tela === "documentos" && subTela === "checklist") renderChecklist(c);
   else if (tela === "documentos" && subTela === "abordagem") renderAbordagem(c); else if (tela === "documentos" && subTela === "notas") renderNotas(c);
+  else if (tela === "documentos" && subTela === "estoque") renderEstoque(c);
   else if (tela === "documentos" && subTela === "relatorio") renderRelatorio(c);
   else if (tela === "caderneta" && subTela === "seco") renderSeco(c);
   else if (tela === "caderneta" && subTela === "agenda") renderAgenda(c);
