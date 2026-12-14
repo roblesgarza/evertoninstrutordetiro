@@ -219,7 +219,7 @@ function crmxDetalhe(c) {
 }
 
 // ================= WhatsApp do Ática no painel =================
-let WAX = { conversas: null, carregando: false, erro: "", filtro: "aguardando", busca: "", aberta: "", conv: null, enviando: false, rascunho: "", timer: null, falha: "" };
+let WAX = { conversas: null, carregando: false, erro: "", filtro: "todas", busca: "", aberta: "", conv: null, enviando: false, rascunho: "", timer: null, falha: "" };
 function waxParar() { if (WAX.timer) { clearInterval(WAX.timer); WAX.timer = null; } }
 async function waxLista() { WAX.carregando = true; let r = null; try { r = await api("wa_conversas"); } catch (e) {} WAX.carregando = false; if (r && r.ok) { WAX.conversas = r.conversas; WAX.erro = ""; } else { WAX.conversas = WAX.conversas || []; WAX.erro = (r && r.erro) || "Não foi possível carregar as conversas."; } }
 async function waxConversa() { if (!WAX.aberta) return; let r = null; try { r = await api("wa_conversa", { whatsapp: WAX.aberta }); } catch (e) {} if (r && r.ok) { WAX.conv = r; WAX.aberta = r.whatsapp; } }
