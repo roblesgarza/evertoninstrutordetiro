@@ -19,8 +19,7 @@ crmxUsarFunil("cac");
 crmxCarregar = async function () { const f = CRMX.funil; CRMX.carregando = true; let r = null; try { r = await api("crm_listar", { funil: f }); } catch (e) {} CRMX.carregando = false; if (f !== CRMX.funil) return; if (r && r.ok) { CRMX.itens = r.itens; CRMX.erro = ""; } else { CRMX.itens = []; CRMX.erro = (r && r.erro) || "Não foi possível carregar o CRM."; } if (crmxNaTela2()) render(); };
 const crmxNaTela2 = () => tela === "crm" || tela === "crmb2b";
 crmxNotas = async function (id, texto) { let r = null; try { r = await api("crm_notas", { contato_id: id, texto: texto || "" }); } catch (e) {} CRMX.notas = r && r.ok ? r.notas : []; if (crmxNaTela2()) render(); return r; };
-const _crmxVazioBase = crmxVazio;
-crmxVazio = function () { return { ..._crmxVazioBase(), tipo: CRMX_FUNIS[CRMX.funil].tipo, funil: CRMX.funil }; };
+const crmxVazioFunil = () => ({ ...crmxVazio(), tipo: CRMX_FUNIS[CRMX.funil].tipo, funil: CRMX.funil });
 const _crmxRenderFunil = crmxRender;
 crmxRender = function (c) {
   _crmxRenderFunil(c);
@@ -28,6 +27,7 @@ crmxRender = function (c) {
   const v = c.querySelector(".vazio"); if (v && /CRM vazio/.test(v.textContent)) v.textContent = F.vazio;
   if (CRMX.funil === "cac") { const ch = c.querySelector(".adx-chips"); if (ch && ch.querySelector("[data-crm-tipo]")) ch.style.display = "none"; }
   const sel = c.querySelector("#cf-tipo"); if (sel && CRMX.funil === "cac") sel.closest("label").style.display = "none";
+  const novo = c.querySelector("#crm-novo"); if (novo) novo.onclick = () => { CRMX.form = crmxVazioFunil(); CRMX.aviso = ""; render(); };
 };
 const _crmxDetalheFunil = crmxDetalhe;
 crmxDetalhe = function (c) {
