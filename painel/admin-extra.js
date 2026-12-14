@@ -1,0 +1,278 @@
+// ---------- Administração: abas, cadastro por tipo, CRM (só Robles e Everton) e WhatsApp do Ática no painel — 14/12/2026 ----------
+let ADMX = { aba: "geral" };
+const ADMX_ABAS = () => [["geral", "Visão geral"], ["cadastro", "Cadastrar"], ...(D.assinante && D.assinante.crm ? [["crm", "CRM"]] : []), ["whats", "WhatsApp"]];
+(function () {
+  const css = `
+.adx-abas{display:flex;gap:0;margin:4px 0 14px;flex-wrap:wrap}
+.adx-abas button{flex:1;min-width:90px}
+.adx-chips{display:flex;gap:6px;flex-wrap:wrap}
+.adx-chips button{background:none;border:1px solid var(--line);color:var(--sub);padding:6px 10px;font:600 11px 'Chakra Petch';letter-spacing:.06em;text-transform:uppercase;cursor:pointer;border-radius:4px}
+.adx-chips button.on{background:var(--ouro);color:#0A0A0C;border-color:var(--ouro)}
+.adx-funil{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+.adx-funil button{background:none;border:1px solid var(--line);color:inherit;padding:8px 4px;cursor:pointer;border-radius:4px;text-align:center}
+.adx-funil button b{display:block;font-size:20px}
+.adx-funil button span{font-size:10px;color:var(--sub);text-transform:uppercase;letter-spacing:.05em}
+.adx-funil button.on{border-color:var(--ouro);color:var(--ouro)}
+@media(max-width:640px){.adx-funil{grid-template-columns:repeat(3,1fr)}}
+.adx-form{display:grid;gap:10px;margin-top:10px}
+.adx-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.adx-2{grid-template-columns:1fr}}
+.adx-item{cursor:pointer}
+.adx-item:hover{border-color:var(--ouro)}
+.adx-atraso{color:#E5484D}
+.adx-wa{display:grid;grid-template-columns:320px 1fr;gap:12px;min-height:520px}
+@media(max-width:820px){.adx-wa{grid-template-columns:1fr}.adx-wa.aberta .adx-wa-lista{display:none}.adx-wa:not(.aberta) .adx-wa-conv{display:none}}
+.adx-wa-lista{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.adx-wa-c{padding:10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:none;color:inherit;text-align:left;width:100%}
+.adx-wa-c.on{border-color:var(--ouro)}
+.adx-wa-c .t{display:flex;justify-content:space-between;gap:8px}
+.adx-wa-c .pequeno{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adx-bola{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ouro);margin-right:6px;vertical-align:middle}
+.adx-wa-conv{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;min-height:520px}
+.adx-wa-topo{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.adx-msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:60vh}
+.adx-msg{max-width:78%;padding:8px 10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.4}
+.adx-msg.in{align-self:flex-start;background:rgba(255,255,255,.06)}
+.adx-msg.out{align-self:flex-end;background:rgba(226,182,87,.16)}
+.adx-msg small{display:block;margin-top:4px;font-size:10px;color:var(--sub)}
+.adx-dia{align-self:center;font-size:11px;color:var(--sub);margin:6px 0}
+.adx-env{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.adx-env textarea{flex:1;min-height:44px;max-height:160px;resize:vertical}
+`;
+  const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
+})();
+
+const admxFone = (f) => { const d = String(f || "").replace(/\D/g, ""); const n = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d; return n.length === 11 ? `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}` : n.length === 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}` : d; };
+const admxHora = (iso) => { if (!iso) return ""; const d = new Date(iso), hoje = new Date(); return d.toDateString() === hoje.toDateString() ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); };
+const admxHoje = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+
+// abas no topo da Administração
+const _admxRenderBase = renderAdmin, _admxCadHtmlBase = admCadHtml;
+admCadHtml = function () { return ""; }; // o cadastro saiu da visão geral e ganhou aba própria
+function admxAbasHtml() { return `<div class="ip-fator adx-abas">${ADMX_ABAS().map(([k, t]) => `<button data-adx-aba="${k}" class="${ADMX.aba === k ? "on" : ""}">${t}</button>`).join("")}</div>`; }
+function admxAbasLigar(c) { c.querySelectorAll("[data-adx-aba]").forEach((b) => b.onclick = () => { ADMX.aba = b.dataset.adxAba; if (ADMX.aba !== "whats") waxParar(); render(); }); }
+renderAdmin = function (c) {
+  if (!ADMX_ABAS().some((a) => a[0] === ADMX.aba)) ADMX.aba = "geral";
+  if (ADMX.aba === "geral") {
+    _admxRenderBase(c);
+    const topo = c.querySelector(".topo"); if (topo) topo.insertAdjacentHTML("afterend", admxAbasHtml());
+    return admxAbasLigar(c);
+  }
+  const sub = { cadastro: "Cadastre CACs, despachantes e instrutores. O Ática cria a conta e manda as boas-vindas pelo WhatsApp.", crm: "Prospecção do Ática. Só o Robles e o Everton enxergam esta aba.", whats: "As conversas do WhatsApp do Ática. Quando você responde por aqui, a IA para de responder aquele contato por 12 horas." }[ADMX.aba];
+  c.innerHTML = `<button class="voltar-hub" id="ad-volta">‹ Conta</button><div class="topo"><div><h2>Administração</h2><p>${sub}</p></div></div>` + admxAbasHtml() + '<div id="adx-corpo"></div>';
+  c.querySelector("#ad-volta").onclick = () => { waxParar(); irPara("conta", ""); };
+  admxAbasLigar(c);
+  const corpo = c.querySelector("#adx-corpo");
+  if (ADMX.aba === "cadastro") return cadxRender(corpo);
+  if (ADMX.aba === "crm") return crmxRender(corpo);
+  if (ADMX.aba === "whats") return waxRender(corpo);
+};
+
+// ================= Cadastro por tipo =================
+let CADX = { tipo: "cac", v: { nome: "", whatsapp: "", email: "", empresa: "", cidade: "", uf: "SP", plano: "teste", valor: "", forma: "Pix", avisar: true }, arq: null, enviando: false, msg: "", erro: "", crmId: "" };
+const CADX_TIPOS = { cac: ["CAC / atirador", "Assinante do Ática: documentos, avisos e habitualidade."], despachante: ["Despachante", "Cadastra clientes, vê vencimentos e recebe pedidos de renovação prontos."], instrutor: ["Instrutor", "Registra laudos de capacidade técnica e compartilha com os alunos."] };
+function cadxRender(c) {
+  const v = CADX.v, op = (k, t, at) => `<option value="${k}"${k === at ? " selected" : ""}>${esc(t)}</option>`, pro = CADX.tipo !== "cac";
+  const dinheiro = (n) => n == null ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (ADMCAD.lista === null && !ADMCAD.carregandoLista) admCadLista();
+  const lista = ADMCAD.lista || [];
+  c.innerHTML = `<div class="card">
+    <div class="rotulo">Tipo de cadastro</div>
+    <div class="ip-fator ad-filtros">${Object.entries(CADX_TIPOS).map(([k, t]) => `<button data-cadx-tipo="${k}" class="${CADX.tipo === k ? "on" : ""}">${t[0]}</button>`).join("")}</div>
+    <p class="pequeno" style="margin:8px 0 0">${esc(CADX_TIPOS[CADX.tipo][1])}${pro ? " A conta já entra aprovada, sem esperar análise." : ""}</p>
+    ${CADX.msg ? `<div class="aviso info" style="margin-top:10px"><span class="pequeno">${esc(CADX.msg)}</span></div>` : ""}
+    ${CADX.crmId ? `<div class="pequeno" style="margin-top:8px">Vindo do CRM: ao cadastrar, o contato passa para <b>Fechado</b>.</div>` : ""}
+    <div class="adx-form">
+      <label>${pro ? "Nome do responsável" : "Nome completo"}<input id="cx-nome" maxlength="80" value="${esc(v.nome)}"></label>
+      <div class="adx-2"><label>WhatsApp (com DDD)<input id="cx-wpp" inputmode="tel" placeholder="(17) 99999-9999" value="${esc(v.whatsapp)}"></label>
+      <label>E-mail (opcional)<input id="cx-email" type="email" maxlength="120" value="${esc(v.email)}"></label></div>
+      ${pro ? `<label>${CADX.tipo === "despachante" ? "Nome do escritório / empresa" : "Nome profissional"} (opcional)<input id="cx-empresa" maxlength="120" value="${esc(v.empresa)}"></label>
+      <div class="adx-2"><label>Cidade<input id="cx-cidade" maxlength="80" value="${esc(v.cidade)}"></label><label>UF<input id="cx-uf" maxlength="2" value="${esc(v.uf)}"></label></div>` : ""}
+      <label>Plano<select id="cx-plano">${Object.entries(ADMCAD_PLANOS).map(([k, t]) => op(k, t, v.plano)).join("")}</select></label>
+      ${v.plano !== "teste" ? `<div class="adx-2"><label>Valor pago (R$)<input id="cx-valor" inputmode="decimal" placeholder="249,00" value="${esc(v.valor)}"></label>
+      <label>Forma de pagamento<select id="cx-forma">${["Pix", "Dinheiro", "Cartão", "Transferência", "Outro"].map((f) => op(f, f, v.forma)).join("")}</select></label></div>` : ""}
+      <label>Comprovante de pagamento ${v.plano !== "teste" ? "(obrigatório)" : "(opcional)"}<input id="cx-arq" type="file" accept="application/pdf,image/*"></label>
+      ${CADX.arq ? `<div class="pequeno">Anexado: ${esc(CADX.arq.nome)}</div>` : ""}
+      <label style="display:flex;gap:8px;align-items:center"><input id="cx-avisar" type="checkbox" style="width:auto"${v.avisar ? " checked" : ""}> Mandar boas-vindas pelo WhatsApp do Ática</label>
+      ${CADX.erro ? `<div class="aviso critico"><span class="pequeno">${esc(CADX.erro)}</span></div>` : ""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cx-ok"${CADX.enviando ? " disabled" : ""}>${CADX.enviando ? "Cadastrando…" : "Cadastrar " + CADX_TIPOS[CADX.tipo][0].split(" ")[0]}</button><button class="btn sec" id="cx-limpa">Limpar</button></div>
+    </div></div>
+    ${lista.length ? `<div class="card" style="margin-top:14px"><div class="rotulo">Últimos cadastros com pagamento</div><div class="lista" style="margin-top:6px">${lista.slice(0, 10).map((p) => `<div class="linha caca-doc"><div class="caca-topo"><div><div class="t">${esc(p.nome)}</div><div class="pequeno">${esc(ADMCAD_PLANOS[p.plano] || p.plano)}${p.valor != null ? " · " + dinheiro(p.valor) : ""}${p.forma ? " · " + esc(p.forma) : ""} · ${new Date(p.quando).toLocaleDateString("pt-BR")}${p.por ? " · por " + esc(p.por.split(" ")[0]) : ""}</div></div>${p.temComprovante ? `<button class="btn sec" data-adc-comp="${esc(p.id)}" style="min-height:32px;padding:4px 10px;white-space:nowrap">Comprovante</button>` : ""}</div></div>`).join("")}</div></div>` : ""}`;
+  const q = (s) => c.querySelector(s);
+  const ler = () => { v.nome = q("#cx-nome").value; v.whatsapp = q("#cx-wpp").value; v.email = q("#cx-email").value; v.plano = q("#cx-plano").value; if (q("#cx-empresa")) { v.empresa = q("#cx-empresa").value; v.cidade = q("#cx-cidade").value; v.uf = q("#cx-uf").value; } if (q("#cx-valor")) { v.valor = q("#cx-valor").value; v.forma = q("#cx-forma").value; } v.avisar = q("#cx-avisar").checked; };
+  c.querySelectorAll("[data-cadx-tipo]").forEach((b) => b.onclick = () => { ler(); CADX.tipo = b.dataset.cadxTipo; CADX.erro = ""; render(); });
+  q("#cx-plano").onchange = () => { ler(); render(); };
+  q("#cx-limpa").onclick = () => { CADX.v = { nome: "", whatsapp: "", email: "", empresa: "", cidade: "", uf: "SP", plano: "teste", valor: "", forma: "Pix", avisar: true }; CADX.arq = null; CADX.erro = ""; CADX.msg = ""; CADX.crmId = ""; render(); };
+  q("#cx-arq").onchange = async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; ler(); try { const a = await loteArquivo(f); CADX.arq = { nome: f.name, arquivo: a.arquivo, mime: a.mime }; CADX.erro = ""; } catch (x) { CADX.erro = "Não consegui ler esse arquivo. Use PDF, JPG ou PNG."; } render(); };
+  q("#cx-ok").onclick = async () => {
+    ler();
+    if (v.nome.trim().length < 3) { CADX.erro = "Informe o nome completo."; return render(); }
+    if (String(v.whatsapp).replace(/\D/g, "").length < 10) { CADX.erro = "Informe o WhatsApp com DDD."; return render(); }
+    if (v.plano !== "teste" && !CADX.arq) { CADX.erro = "Para plano pago, anexe o comprovante de pagamento."; return render(); }
+    CADX.enviando = true; CADX.erro = ""; render();
+    let r = null; try { r = await api("admin_cadastrar", { tipo: CADX.tipo, nome: v.nome, whatsapp: v.whatsapp, email: v.email, empresa: v.empresa, cidade: v.cidade, uf: v.uf, plano: v.plano, valor: v.plano !== "teste" ? v.valor : "", forma: v.plano !== "teste" ? v.forma : "", avisar: v.avisar, comprovante: CADX.arq ? { arquivo: CADX.arq.arquivo, mime: CADX.arq.mime } : null }); } catch (e) {}
+    CADX.enviando = false;
+    if (r && r.ok) {
+      const pn = v.nome.trim().split(" ")[0], tipoNome = { cac: "", despachante: " como despachante", instrutor: " como instrutor" }[CADX.tipo];
+      CADX.msg = (r.situacao === "atualizado" ? pn + " já tinha conta: o plano foi atualizado." : r.situacao === "profissional" ? pn + " já tinha conta e agora está liberado" + tipoNome + "." : pn + " foi cadastrado" + tipoNome + ".") + (r.avisado ? " As boas-vindas foram enviadas pelo WhatsApp do Ática." : v.avisar ? " Não consegui mandar a mensagem agora; avise por fora." : "") + (r.falhaComprovante ? " Atenção: o comprovante não foi guardado, tente anexar de novo." : "");
+      if (CADX.crmId) { const ct = (CRMX.itens || []).find((x) => x.id === CADX.crmId); if (ct) { try { await api("crm_salvar", { ...ct, etapa: "fechado" }); } catch (e) {} CRMX.itens = null; } CADX.crmId = ""; }
+      CADX.arq = null; CADX.v = { nome: "", whatsapp: "", email: "", empresa: "", cidade: "", uf: "SP", plano: "teste", valor: "", forma: "Pix", avisar: true }; ADMCAD.lista = null; ADM.dados = null;
+    } else CADX.erro = (r && r.erro) || "Não foi possível cadastrar agora.";
+    render();
+  };
+  c.querySelectorAll("[data-adc-comp]").forEach((b) => b.onclick = async () => { const w = window.open("", "_blank"); let r = null; try { r = await api("admin_comprovante", { id: b.dataset.adcComp }); } catch (e) {} if (r && r.ok && r.url) { if (w) w.location = r.url; else location.href = r.url; } else { if (w) w.close(); alert((r && r.erro) || "Não foi possível abrir o comprovante."); } });
+}
+
+// ================= CRM (Robles e Everton) =================
+let CRMX = { itens: null, carregando: false, erro: "", etapa: "", tipo: "", busca: "", aberto: null, notas: null, form: null, ocupado: false, aviso: "" };
+const CRMX_ETAPAS = { novo: "Novo", contato: "Contato feito", apresentacao: "Apresentação", negociacao: "Negociação", fechado: "Fechado", perdido: "Perdido" };
+const CRMX_TIPOS = { despachante: "Despachante", instrutor: "Instrutor", loja: "Loja de armas", clube: "Clube de tiro", cac: "CAC / atirador", conveniado: "Conveniado", outro: "Outro" };
+async function crmxCarregar() { CRMX.carregando = true; let r = null; try { r = await api("crm_listar"); } catch (e) {} CRMX.carregando = false; if (r && r.ok) { CRMX.itens = r.itens; CRMX.erro = ""; } else { CRMX.itens = []; CRMX.erro = (r && r.erro) || "Não foi possível carregar o CRM."; } if (tela === "admin" && ADMX.aba === "crm") render(); }
+async function crmxNotas(id, texto) { let r = null; try { r = await api("crm_notas", { contato_id: id, texto: texto || "" }); } catch (e) {} CRMX.notas = r && r.ok ? r.notas : []; if (tela === "admin" && ADMX.aba === "crm") render(); return r; }
+const crmxVazio = () => ({ id: "", nome: "", empresa: "", tipo: "despachante", etapa: "novo", whatsapp: "", email: "", cidade: "", uf: "SP", valor: "", origem: "", responsavel: (D.assinante.nome || "").split(" ")[0], proximo_contato: "", observacoes: "" });
+function crmxRender(c) {
+  if (CRMX.itens === null) { if (!CRMX.carregando) crmxCarregar(); c.innerHTML = '<div class="card"><span class="carregando"></span>Carregando…</div>'; return; }
+  if (CRMX.erro) { c.innerHTML = `<div class="aviso critico"><b>CRM</b><span class="pequeno">${esc(CRMX.erro)}</span></div>`; return; }
+  if (CRMX.form) return crmxFormRender(c);
+  if (CRMX.aberto) return crmxDetalhe(c);
+  const hoje = admxHoje(), it = CRMX.itens;
+  const conta = (e) => it.filter((x) => x.etapa === e).length;
+  const atrasados = it.filter((x) => x.proximo_contato && x.proximo_contato <= hoje && !["fechado", "perdido"].includes(x.etapa));
+  const b = CRMX.busca.trim().toLowerCase();
+  const lista = it.filter((x) => (!CRMX.etapa || x.etapa === CRMX.etapa) && (!CRMX.tipo || x.tipo === CRMX.tipo) && (!b || [x.nome, x.empresa, x.cidade, x.whatsapp, x.observacoes].join(" ").toLowerCase().includes(b)))
+    .sort((a, z) => (a.proximo_contato || "9999") < (z.proximo_contato || "9999") ? -1 : (a.proximo_contato || "9999") > (z.proximo_contato || "9999") ? 1 : String(z.atualizado_em).localeCompare(String(a.atualizado_em)));
+  const fechadoValor = it.filter((x) => x.etapa === "fechado" && x.valor).reduce((t, x) => t + Number(x.valor), 0);
+  c.innerHTML = `${CRMX.aviso ? `<div class="aviso info" style="margin-bottom:12px"><span class="pequeno">${esc(CRMX.aviso)}</span></div>` : ""}
+  <div class="card"><div class="caca-topo"><div class="rotulo">Funil · ${it.length} contato(s)</div><button class="btn" id="crm-novo" style="min-height:36px;padding:6px 12px">Novo contato</button></div>
+    <div class="adx-funil">${Object.entries(CRMX_ETAPAS).map(([k, t]) => `<button data-crm-etapa="${k}" class="${CRMX.etapa === k ? "on" : ""}"><b>${conta(k)}</b><span>${t}</span></button>`).join("")}</div>
+    <div class="pequeno" style="margin-top:8px">${atrasados.length ? `<span class="adx-atraso">${atrasados.length} contato(s) para retomar hoje ou atrasados.</span> ` : "Nenhum retorno atrasado. "}${fechadoValor ? "Fechados: " + fechadoValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) + "." : ""}</div></div>
+  <div class="card" style="margin-top:14px">
+    <input id="crm-busca" placeholder="Buscar por nome, empresa, cidade ou WhatsApp" value="${esc(CRMX.busca)}">
+    <div class="adx-chips" style="margin-top:10px"><button data-crm-tipo="" class="${!CRMX.tipo ? "on" : ""}">Todos</button>${Object.entries(CRMX_TIPOS).map(([k, t]) => `<button data-crm-tipo="${k}" class="${CRMX.tipo === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="lista" style="margin-top:12px">${lista.slice(0, 300).map((x) => {
+      const atras = x.proximo_contato && x.proximo_contato <= hoje && !["fechado", "perdido"].includes(x.etapa);
+      return `<div class="linha caca-doc adx-item" data-crm-abre="${esc(x.id)}"><div class="caca-topo"><div style="min-width:0"><div class="t">${esc(x.nome)}${x.empresa ? ` <span class="pequeno">· ${esc(x.empresa)}</span>` : ""}</div><div class="pequeno">${esc(CRMX_TIPOS[x.tipo] || x.tipo)}${x.cidade ? " · " + esc(x.cidade) + (x.uf ? "/" + esc(x.uf) : "") : ""}${x.whatsapp ? " · " + admxFone(x.whatsapp) : ""}${x.responsavel ? " · " + esc(x.responsavel) : ""}</div></div><span class="etiqueta ${x.etapa === "fechado" ? "ok" : x.etapa === "perdido" ? "cr" : ""}" style="white-space:nowrap">${CRMX_ETAPAS[x.etapa] || x.etapa}</span></div>
+        ${x.proximo_contato ? `<div class="pequeno ${atras ? "adx-atraso" : ""}" style="margin-top:4px">Próximo contato: ${new Date(x.proximo_contato + "T12:00:00").toLocaleDateString("pt-BR")}${atras ? " · retomar" : ""}</div>` : ""}</div>`;
+    }).join("") || `<div class="vazio">${it.length ? "Ninguém com esse filtro." : "CRM vazio. Comece cadastrando os despachantes, lojas e instrutores que vocês vão procurar."}</div>`}</div></div>`;
+  const q = (s) => c.querySelector(s);
+  q("#crm-novo").onclick = () => { CRMX.form = crmxVazio(); CRMX.aviso = ""; render(); };
+  const bi = q("#crm-busca"); bi.oninput = () => { CRMX.busca = bi.value; clearTimeout(CRMX._t); CRMX._t = setTimeout(() => { render(); const n = document.getElementById("crm-busca"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+  c.querySelectorAll("[data-crm-etapa]").forEach((x) => x.onclick = () => { CRMX.etapa = CRMX.etapa === x.dataset.crmEtapa ? "" : x.dataset.crmEtapa; render(); });
+  c.querySelectorAll("[data-crm-tipo]").forEach((x) => x.onclick = () => { CRMX.tipo = x.dataset.crmTipo; render(); });
+  c.querySelectorAll("[data-crm-abre]").forEach((x) => x.onclick = () => { CRMX.aberto = x.dataset.crmAbre; CRMX.notas = null; CRMX.aviso = ""; crmxNotas(CRMX.aberto); render(); });
+}
+function crmxFormRender(c) {
+  const f = CRMX.form, op = (o, at) => Object.entries(o).map(([k, t]) => `<option value="${k}"${k === at ? " selected" : ""}>${esc(t)}</option>`).join("");
+  c.innerHTML = `<div class="card"><div class="rotulo">${f.id ? "Editar contato" : "Novo contato"}</div><div class="adx-form">
+    <div class="adx-2"><label>Nome<input id="cf-nome" maxlength="120" value="${esc(f.nome || "")}"></label><label>Empresa (opcional)<input id="cf-empresa" maxlength="120" value="${esc(f.empresa || "")}"></label></div>
+    <div class="adx-2"><label>Tipo<select id="cf-tipo">${op(CRMX_TIPOS, f.tipo)}</select></label><label>Etapa<select id="cf-etapa">${op(CRMX_ETAPAS, f.etapa)}</select></label></div>
+    <div class="adx-2"><label>WhatsApp<input id="cf-wpp" inputmode="tel" value="${esc(f.whatsapp ? admxFone(f.whatsapp) : "")}"></label><label>E-mail<input id="cf-email" type="email" value="${esc(f.email || "")}"></label></div>
+    <div class="adx-2"><label>Cidade<input id="cf-cidade" value="${esc(f.cidade || "")}"></label><label>UF<input id="cf-uf" maxlength="2" value="${esc(f.uf || "")}"></label></div>
+    <div class="adx-2"><label>Próximo contato<input id="cf-prox" type="date" value="${esc(f.proximo_contato || "")}"></label><label>Responsável<select id="cf-resp">${["Robles", "Everton"].map((n) => `<option${(f.responsavel || "") === n ? " selected" : ""}>${n}</option>`).join("")}</select></label></div>
+    <div class="adx-2"><label>Valor estimado (R$, opcional)<input id="cf-valor" inputmode="decimal" value="${esc(f.valor != null ? String(f.valor) : "")}"></label><label>Origem (indicação, Instagram, visita…)<input id="cf-origem" maxlength="80" value="${esc(f.origem || "")}"></label></div>
+    <label>Observações<textarea id="cf-obs" rows="3">${esc(f.observacoes || "")}</textarea></label>
+    ${CRMX.erroForm ? `<div class="aviso critico"><span class="pequeno">${esc(CRMX.erroForm)}</span></div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cf-ok"${CRMX.ocupado ? " disabled" : ""}>${CRMX.ocupado ? "Salvando…" : "Salvar"}</button><button class="btn sec" id="cf-cancela">Cancelar</button></div>
+  </div></div>`;
+  const q = (s) => c.querySelector(s);
+  q("#cf-cancela").onclick = () => { CRMX.form = null; CRMX.erroForm = ""; render(); };
+  q("#cf-ok").onclick = async () => {
+    const d = { ...f, nome: q("#cf-nome").value, empresa: q("#cf-empresa").value, tipo: q("#cf-tipo").value, etapa: q("#cf-etapa").value, whatsapp: q("#cf-wpp").value, email: q("#cf-email").value, cidade: q("#cf-cidade").value, uf: q("#cf-uf").value, proximo_contato: q("#cf-prox").value, responsavel: q("#cf-resp").value, valor: q("#cf-valor").value, origem: q("#cf-origem").value, observacoes: q("#cf-obs").value };
+    CRMX.form = d; CRMX.ocupado = true; CRMX.erroForm = ""; render();
+    let r = null; try { r = await api("crm_salvar", d); } catch (e) {}
+    CRMX.ocupado = false;
+    if (r && r.ok) { CRMX.form = null; CRMX.aviso = "Contato salvo."; CRMX.aberto = r.id; CRMX.notas = null; crmxNotas(r.id); await crmxCarregar(); }
+    else { CRMX.erroForm = (r && r.erro) || "Não foi possível salvar."; render(); }
+  };
+}
+function crmxDetalhe(c) {
+  const x = (CRMX.itens || []).find((i) => i.id === CRMX.aberto);
+  if (!x) { CRMX.aberto = null; return crmxRender(c); }
+  const notas = CRMX.notas;
+  c.innerHTML = `<button class="btn sec" id="cd-volta" style="min-height:34px;padding:5px 12px;margin-bottom:10px">‹ Voltar ao funil</button>
+  ${CRMX.aviso ? `<div class="aviso info" style="margin-bottom:12px"><span class="pequeno">${esc(CRMX.aviso)}</span></div>` : ""}
+  <div class="card"><div class="caca-topo"><div><div class="t" style="font-size:18px">${esc(x.nome)}</div><div class="pequeno">${esc(x.empresa || "")}${x.empresa ? " · " : ""}${esc(CRMX_TIPOS[x.tipo] || x.tipo)}${x.cidade ? " · " + esc(x.cidade) + (x.uf ? "/" + esc(x.uf) : "") : ""}</div></div><span class="etiqueta">${CRMX_ETAPAS[x.etapa]}</span></div>
+    <div class="adx-chips" style="margin-top:12px">${Object.entries(CRMX_ETAPAS).map(([k, t]) => `<button data-cd-etapa="${k}" class="${x.etapa === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="pequeno" style="margin-top:10px;display:grid;gap:4px">
+      ${x.whatsapp ? `<div>WhatsApp: ${admxFone(x.whatsapp)}</div>` : ""}${x.email ? `<div>E-mail: ${esc(x.email)}</div>` : ""}
+      ${x.proximo_contato ? `<div>Próximo contato: ${new Date(x.proximo_contato + "T12:00:00").toLocaleDateString("pt-BR")}</div>` : ""}
+      ${x.responsavel ? `<div>Responsável: ${esc(x.responsavel)}</div>` : ""}${x.origem ? `<div>Origem: ${esc(x.origem)}</div>` : ""}
+      ${x.valor != null ? `<div>Valor estimado: ${Number(x.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>` : ""}
+      ${x.observacoes ? `<div style="white-space:pre-wrap">${esc(x.observacoes)}</div>` : ""}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      ${x.whatsapp ? `<button class="btn" id="cd-wa">Conversar no WhatsApp do Ática</button>` : ""}
+      ${["despachante", "instrutor", "cac"].includes(x.tipo) && x.etapa !== "fechado" ? `<button class="btn sec" id="cd-cad">Cadastrar no Ática</button>` : ""}
+      <button class="btn sec" id="cd-edita">Editar</button><button class="btn sec" id="cd-exclui">Excluir</button>
+    </div></div>
+  <div class="card" style="margin-top:14px"><div class="rotulo">Histórico e anotações</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><textarea id="cd-nota" rows="2" placeholder="Ex.: liguei, pediu a apresentação; retornar sexta" style="flex:1"></textarea><button class="btn" id="cd-nota-ok" style="align-self:flex-end">Anotar</button></div>
+    <div class="lista" style="margin-top:12px">${notas === null ? '<div class="pequeno"><span class="carregando"></span>Carregando…</div>' : notas.length ? notas.map((n) => `<div class="linha caca-doc"><div class="pequeno">${new Date(n.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${n.autor ? " · " + esc(n.autor.split(" ")[0]) : ""}</div><div style="white-space:pre-wrap;margin-top:4px">${esc(n.texto)}</div></div>`).join("") : '<div class="vazio">Sem anotações ainda.</div>'}</div></div>`;
+  const q = (s) => c.querySelector(s);
+  q("#cd-volta").onclick = () => { CRMX.aberto = null; CRMX.aviso = ""; render(); };
+  q("#cd-edita").onclick = () => { CRMX.form = { ...x }; render(); };
+  q("#cd-exclui").onclick = async () => { if (!confirm("Excluir " + x.nome + " do CRM? As anotações também saem.")) return; let r = null; try { r = await api("crm_excluir", { id: x.id }); } catch (e) {} if (r && r.ok) { CRMX.aberto = null; CRMX.aviso = "Contato excluído."; await crmxCarregar(); } else alert((r && r.erro) || "Não foi possível excluir."); };
+  c.querySelectorAll("[data-cd-etapa]").forEach((b) => b.onclick = async () => { if (b.dataset.cdEtapa === x.etapa) return; let r = null; try { r = await api("crm_salvar", { ...x, etapa: b.dataset.cdEtapa }); } catch (e) {} if (r && r.ok) { CRMX.aviso = ""; x.etapa = b.dataset.cdEtapa; crmxNotas(x.id); crmxCarregar(); } else alert((r && r.erro) || "Não foi possível mudar a etapa."); });
+  q("#cd-nota-ok").onclick = async () => { const t = q("#cd-nota").value.trim(); if (t.length < 2) return; q("#cd-nota-ok").disabled = true; const r = await crmxNotas(x.id, t); if (!(r && r.ok)) alert((r && r.erro) || "Não foi possível anotar."); };
+  if (q("#cd-wa")) q("#cd-wa").onclick = () => { WAX.aberta = String(x.whatsapp).replace(/\D/g, ""); WAX.conv = null; WAX.convDe = ""; ADMX.aba = "whats"; render(); };
+  if (q("#cd-cad")) q("#cd-cad").onclick = () => { CADX.tipo = x.tipo; CADX.crmId = x.id; CADX.msg = ""; CADX.erro = ""; CADX.v = { nome: x.nome, whatsapp: x.whatsapp ? admxFone(x.whatsapp) : "", email: x.email || "", empresa: x.empresa || "", cidade: x.cidade || "", uf: x.uf || "SP", plano: "teste", valor: "", forma: "Pix", avisar: true }; ADMX.aba = "cadastro"; render(); };
+}
+
+// ================= WhatsApp do Ática no painel =================
+let WAX = { conversas: null, carregando: false, erro: "", filtro: "aguardando", busca: "", aberta: "", conv: null, enviando: false, rascunho: "", timer: null, falha: "" };
+function waxParar() { if (WAX.timer) { clearInterval(WAX.timer); WAX.timer = null; } }
+async function waxLista() { WAX.carregando = true; let r = null; try { r = await api("wa_conversas"); } catch (e) {} WAX.carregando = false; if (r && r.ok) { WAX.conversas = r.conversas; WAX.erro = ""; } else { WAX.conversas = WAX.conversas || []; WAX.erro = (r && r.erro) || "Não foi possível carregar as conversas."; } }
+async function waxConversa() { if (!WAX.aberta) return; let r = null; try { r = await api("wa_conversa", { whatsapp: WAX.aberta }); } catch (e) {} if (r && r.ok) { WAX.conv = r; WAX.aberta = r.whatsapp; } }
+function waxAtualizarTela() { if (tela !== "admin" || ADMX.aba !== "whats") return waxParar(); const ta = document.getElementById("wx-txt"); if (ta) WAX.rascunho = ta.value; const foco = document.activeElement && document.activeElement.id; render(); if (foco) { const el = document.getElementById(foco); if (el) { el.focus(); if (el.setSelectionRange && el.value != null) el.setSelectionRange(el.value.length, el.value.length); } } }
+function waxIniciar() { if (WAX.timer) return; WAX.timer = setInterval(async () => { if (tela !== "admin" || ADMX.aba !== "whats") return waxParar(); if (document.hidden) return; await Promise.all([waxLista(), waxConversa()]); waxAtualizarTela(); }, 15000); }
+function waxRender(c) {
+  waxIniciar();
+  if (WAX.conversas === null) { if (!WAX.carregando) waxLista().then(waxAtualizarTela); c.innerHTML = '<div class="card"><span class="carregando"></span>Carregando conversas…</div>'; return; }
+  if (WAX.aberta && !WAX.conv && WAX.convDe !== WAX.aberta) { WAX.convDe = WAX.aberta; waxConversa().then(() => { if (!WAX.conv) WAX.conv = { whatsapp: WAX.aberta, info: {}, mensagens: [] }; waxAtualizarTela(); }); }
+  const b = WAX.busca.trim().toLowerCase();
+  const filtros = { aguardando: ["Aguardando resposta", (x) => x.direcao === "entrada"], todas: ["Todas", () => true], semcad: ["Sem cadastro", (x) => !x.assinante], ia: ["IA pausada", (x) => !!x.humano_ate] };
+  const lista = WAX.conversas.filter(filtros[WAX.filtro][1]).filter((x) => !b || [x.nome, x.whatsapp, admxFone(x.whatsapp), x.texto].join(" ").toLowerCase().includes(b));
+  const cv = WAX.conv, info = (cv && cv.info) || {};
+  const pausada = info.humano_ate && new Date(info.humano_ate) > new Date();
+  let dia = "";
+  const msgs = cv ? cv.mensagens.map((m) => { const d = new Date(m.criado_em).toLocaleDateString("pt-BR"); const sep = d !== dia ? `<div class="adx-dia">${d}</div>` : ""; dia = d; return sep + `<div class="adx-msg ${m.direcao === "entrada" ? "in" : "out"}">${esc(m.texto || "")}<small>${new Date(m.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}${m.direcao === "saida" ? " · " + (m.por ? esc(String(m.por).split(" ")[0]) : "Ática (automático)") : ""}</small></div>`; }).join("") : "";
+  c.innerHTML = `${WAX.erro ? `<div class="aviso critico" style="margin-bottom:10px"><span class="pequeno">${esc(WAX.erro)}</span></div>` : ""}
+  <div class="adx-wa ${WAX.aberta ? "aberta" : ""}">
+    <div class="adx-wa-lista">
+      <div style="display:flex;gap:6px"><input id="wx-busca" placeholder="Buscar nome ou número" value="${esc(WAX.busca)}" style="flex:1"><button class="btn sec" id="wx-nova" title="Nova conversa" style="min-height:38px;padding:4px 12px">+ Nova</button></div>
+      <div class="adx-chips">${Object.entries(filtros).map(([k, f]) => `<button data-wx-fil="${k}" class="${WAX.filtro === k ? "on" : ""}">${f[0]} (${WAX.conversas.filter(f[1]).length})</button>`).join("")}</div>
+      ${lista.slice(0, 200).map((x) => `<button class="adx-wa-c ${WAX.aberta === x.whatsapp ? "on" : ""}" data-wx-abre="${esc(x.whatsapp)}"><div class="t"><span>${x.direcao === "entrada" ? '<span class="adx-bola"></span>' : ""}<b>${esc(x.nome || admxFone(x.whatsapp))}</b></span><span class="pequeno">${admxHora(x.ultimo)}</span></div><div class="pequeno">${x.direcao === "saida" ? "Você/Ática: " : ""}${esc(x.texto || "")}</div><div class="pequeno">${x.assinante ? "assinante" : x.crm ? "CRM · " + esc(CRMX_ETAPAS[x.etapa] || "") : "sem cadastro"}${x.humano_ate ? " · IA pausada" : ""}</div></button>`).join("") || '<div class="vazio">Nenhuma conversa aqui.</div>'}
+      <p class="pequeno">Mostra os últimos 45 dias. Atualiza sozinho a cada 15 segundos.</p>
+    </div>
+    <div class="adx-wa-conv">${!WAX.aberta ? `<div class="vazio" style="margin:auto;padding:30px;text-align:center">Escolha uma conversa ao lado ou toque em <b>+ Nova</b> para escrever para um número.</div>` : `
+      <div class="adx-wa-topo"><div><button class="btn sec" id="wx-volta" style="min-height:30px;padding:2px 10px;margin-right:8px">‹</button><b>${esc(info.nome || admxFone(WAX.aberta))}</b><div class="pequeno">${admxFone(WAX.aberta)}${info.assinante ? " · assinante" + (info.plano ? " (" + esc(info.plano) + ")" : "") : info.crm ? " · no CRM" : " · sem cadastro"}</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${pausada ? `<span class="pequeno">IA pausada até ${new Date(info.humano_ate).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span><button class="btn sec" id="wx-ia-volta" style="min-height:32px;padding:4px 10px">Devolver para a IA</button>` : `<span class="pequeno">IA respondendo</span><select id="wx-ia-h" style="min-height:32px;width:auto"><option value="12">12 h</option><option value="24">24 h</option><option value="72">3 dias</option><option value="720">até eu devolver</option></select><button class="btn sec" id="wx-ia-pausa" style="min-height:32px;padding:4px 10px">Pausar IA</button>`}
+        ${!info.assinante && !info.crm && D.assinante.crm ? `<button class="btn sec" id="wx-crm" style="min-height:32px;padding:4px 10px">Pôr no CRM</button>` : ""}</div></div>
+      <div class="adx-msgs" id="wx-msgs">${cv ? msgs || '<div class="vazio" style="margin:auto">Nenhuma mensagem com esse número ainda. Escreva abaixo para começar.</div>' : '<div class="pequeno" style="margin:auto"><span class="carregando"></span>Carregando…</div>'}</div>
+      ${WAX.falha ? `<div class="aviso critico" style="margin:0 10px"><span class="pequeno">${esc(WAX.falha)}</span></div>` : ""}
+      <div class="adx-env"><textarea id="wx-txt" placeholder="Escreva a mensagem (sai pelo WhatsApp do Ática)">${esc(WAX.rascunho)}</textarea><button class="btn" id="wx-env"${WAX.enviando ? " disabled" : ""}>${WAX.enviando ? "Enviando…" : "Enviar"}</button></div>
+      <p class="pequeno" style="margin:0 10px 10px">Ao enviar por aqui, a IA deixa de responder este contato por 12 horas, para não atropelar a sua conversa.</p>`}
+    </div></div>`;
+  const q = (s) => c.querySelector(s);
+  const m = q("#wx-msgs"); if (m) m.scrollTop = m.scrollHeight;
+  const bi = q("#wx-busca"); bi.oninput = () => { WAX.busca = bi.value; clearTimeout(WAX._t); WAX._t = setTimeout(waxAtualizarTela, 250); };
+  c.querySelectorAll("[data-wx-fil]").forEach((x) => x.onclick = () => { WAX.filtro = x.dataset.wxFil; render(); });
+  c.querySelectorAll("[data-wx-abre]").forEach((x) => x.onclick = () => { if (WAX.aberta !== x.dataset.wxAbre) { WAX.rascunho = ""; WAX.falha = ""; } WAX.aberta = x.dataset.wxAbre; WAX.conv = null; WAX.convDe = ""; render(); });
+  q("#wx-nova").onclick = () => { const n = prompt("WhatsApp com DDD (ex.: 17 99999-9999):"); if (!n) return; const d = n.replace(/\D/g, ""); if (d.length < 10) return alert("Número incompleto. Use DDD + número."); WAX.aberta = d.length <= 11 ? "55" + d : d; WAX.conv = null; WAX.convDe = ""; WAX.rascunho = ""; WAX.falha = ""; render(); };
+  if (!WAX.aberta) return;
+  q("#wx-volta").onclick = () => { WAX.aberta = ""; WAX.conv = null; WAX.convDe = ""; render(); };
+  const ta = q("#wx-txt"); ta.oninput = () => { WAX.rascunho = ta.value; };
+  ta.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); q("#wx-env").click(); } };
+  q("#wx-env").onclick = async () => {
+    const texto = ta.value.trim(); if (!texto || WAX.enviando) return;
+    WAX.enviando = true; WAX.falha = ""; WAX.rascunho = texto; render();
+    let r = null; try { r = await api("wa_enviar", { whatsapp: WAX.aberta, texto }); } catch (e) {}
+    WAX.enviando = false;
+    if (r && r.ok) { WAX.rascunho = ""; await Promise.all([waxConversa(), waxLista()]); } else WAX.falha = (r && r.erro) || "Não foi possível enviar.";
+    waxAtualizarTela();
+  };
+  const robo = async (pausar, horas) => { let r = null; try { r = await api("wa_robo", { whatsapp: WAX.aberta, pausar, horas }); } catch (e) {} if (!(r && r.ok)) alert((r && r.erro) || "Não foi possível mudar."); await Promise.all([waxConversa(), waxLista()]); waxAtualizarTela(); };
+  if (q("#wx-ia-pausa")) q("#wx-ia-pausa").onclick = () => robo(true, Number(q("#wx-ia-h").value));
+  if (q("#wx-ia-volta")) q("#wx-ia-volta").onclick = () => robo(false);
+  if (q("#wx-crm")) q("#wx-crm").onclick = () => { CRMX.form = { ...crmxVazio(), nome: "", whatsapp: WAX.aberta }; ADMX.aba = "crm"; waxParar(); render(); };
+}
