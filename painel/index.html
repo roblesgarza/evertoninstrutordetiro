@@ -4371,7 +4371,7 @@ function renderTela0(c, a, primeiro, docs) {
       <button class="bal-atalho" style="margin:22px 0 0" id="ir-balistica"><span><b>Calculadora balística</b><span class="pequeno">Correção de elevação e vento, tabela, gráfico e retículo para o seu rifle.</span></span><span style="color:var(--ouro);font-size:22px">→</span></button>`;
   }
   if (tela === "acervo") {
-    const TIPOS_AC = [["atirador", "Atirador desportivo"], ["cacador", "Caçador"], ["colecionador", "Colecionador"]];
+    const TIPOS_AC = [["atirador", "Atirador desportivo"], ["cacador", "Caçador"], ["colecionador", "Colecionador"], ["defesa", "Defesa pessoal (Sinarm)"]];
     const deAcervo = (d) => d.acervo || "atirador";
     const armas = docs.filter((d) => d.tipo === "CRAF" || d.tipo === "AUTORIZACAO");
     const qtd = (k) => armas.filter((d) => d.tipo === "CRAF" && deAcervo(d) === k).length;
@@ -4558,7 +4558,7 @@ function renderTela0(c, a, primeiro, docs) {
   }
 }
 function cardDoc(d, rotuloValidade, comAcervo) {
-  const seletor = comAcervo ? `<div style="margin-top:12px;display:flex;align-items:center;gap:8px" class="pequeno">Acervo: <select class="troca-acervo" data-id="${d.id}">${[["atirador", "Atirador"], ["cacador", "Caçador"], ["colecionador", "Colecionador"]].map(([k, t]) => `<option value="${k}" ${(d.acervo || "atirador") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>` : "";
+  const seletor = comAcervo ? `<div style="margin-top:12px;display:flex;align-items:center;gap:8px" class="pequeno">Acervo: <select class="troca-acervo" data-id="${d.id}">${[["atirador", "Atirador"], ["cacador", "Caçador"], ["colecionador", "Colecionador"], ["defesa", "Defesa pessoal"]].map(([k, t]) => `<option value="${k}" ${(d.acervo || "atirador") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>` : "";
   return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div class="tit" style="font-size:17px">${esc(d.arma || d.descricao)}</div><span class="etiqueta ${cor(d.dias)}">${d.dias === null ? "sem data" : d.dias < 0 ? "vencido" : d.dias <= 60 ? "atenção" : "em dia"}</span></div>
     <div class="dados"><div><span>Nº</span>${esc(d.numero || "—")}</div><div><span>${rotuloValidade}</span><b class="${cor(d.dias)}">${br(d.validade)}</b><div class="pequeno">${prazo(d.dias)}</div></div>${d.descricao ? `<div><span>Obs.</span>${esc(d.descricao)}</div>` : ""}</div>
     ${seletor}${d.link ? `<a href="${d.link}" target="_blank" rel="noopener" class="pequeno" style="display:inline-block;margin-top:10px">ver documento</a>` : ""}</div>`;
