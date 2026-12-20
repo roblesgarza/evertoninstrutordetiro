@@ -2830,12 +2830,14 @@ const CK_SERV = {
     ["IDENTIDADE", "CR", "AUTORIZACAO", "NOTA_FISCAL", "TAXA"]],
   renovar: ["Renovar o CR", "Peça até 30 dias antes do vencimento do CR.",
     ["IDENTIDADE", "ANTEC", "DECL_IDONEIDADE", "OCUPACAO", "RESIDENCIA", "DSA", "EXAME_PSICOLOGICO", "EXAME_TECNICO", "FILIACAO", "HABITUALIDADE", "CRAF", "TAXA"]],
-  guia: ["Pedir guia de trânsito", "Para levar a arma a treinos, competições ou ao manejo de javali.",
+  guia: ["Pedir guia de tráfego (GT)", "Para levar a arma a treinos, competições ou ao manejo de javali.",
     ["IDENTIDADE", "CR", "CRAF", "HABITUALIDADE", "FILIACAO", "TAXA"]],
   cr: ["Tirar o primeiro CR", "Todos os itens comuns do Sinarm-CAC, mais a filiação à entidade.",
     ["IDENTIDADE", "ANTEC", "DECL_IDONEIDADE", "OCUPACAO", "RESIDENCIA", "DSA", "EXAME_PSICOLOGICO", "EXAME_TECNICO", "FILIACAO", "TAXA"]],
   endereco: ["Mudar de endereço (apostilamento)", "Comprovante do endereço novo e a taxa.",
     ["CR", "IDENTIDADE", "RESIDENCIA", "TAXA"]],
+  craf: ["Renovar CRAF", "CRAF emitido antes de 21/07/2023 renova pelo mês do seu aniversário (IN DG/PF 330/2026). A renovação pede os requisitos do art. 15, III a VII, do Decreto 11.615/2023.",
+    ["CRAF_RENOV", "CR", "IDENTIDADE", "ANTEC", "DECL_IDONEIDADE", "OCUPACAO", "RESIDENCIA", "EXAME_TECNICO", "EXAME_PSICOLOGICO", "TAXA"]],
 };
 const CK_ITENS = {
   IDENTIDADE: ["Documento de identificação", "RG ou CNH, com CPF."],
@@ -2875,11 +2877,60 @@ function ckItem(k, docs) {
     const cs = docs.filter((x) => x.tipo === "CRAF"), venc = cs.filter((x) => x.dias !== null && x.dias !== undefined && x.dias < 0);
     return ckLinha(CK_ITENS.CRAF[0], CK_ITENS.CRAF[1], !cs.length ? ["cr", "falta"] : venc.length ? ["cr", venc.length + " vencido(s)"] : ["ok", cs.length + " em dia"], "");
   }
+  if (k === "CRAF_RENOV") {
+    const pend = ckCrafsRenovar(docs), venc = pend.filter((x) => x.dias < 0), nCraf = docs.filter((x) => x.tipo === "CRAF").length;
+    const s = !nCraf ? ["cr", "nenhum CRAF"] : venc.length ? ["cr", venc.length + " vencido(s)"] : pend.length ? ["at", pend.length + " vence(m) em 90 dias"] : ["ok", "nenhum para renovar"];
+    const lista = pend.slice(0, 6).map((x) => esc(x.arma || x.descricao || "CRAF") + (x.validade ? " (" + br(x.validade) + ")" : "")).join("; ");
+    return ckLinha("CRAFs a renovar", "Validade real, já com a regra do aniversário.", s, lista);
+  }
   const it = CK_ITENS[k], d = docMelhor(docs, (x) => x.tipo === k);
   let s = docSit(d);
   if (!d && k === "TAXA") s = ["", "no pedido"];
   if (!d && k === "DECL_IDONEIDADE") s = ["", "assinar no pedido"];
   return ckLinha(it[0], it[1], s, d && d.validade ? "até " + br(d.validade) : "");
+}
+// ---- montar o pedido: junta, na ordem do pedido, o documento certo de cada item (20/12/2026)
+function ckCrafsRenovar(docs) {
+  return docs.filter((x) => x.tipo === "CRAF" && x.dias !== null && x.dias !== undefined && x.dias <= 90 && !x.renov_protocolo).sort((a, b) => a.dias - b.dias);
+}
+function ckPacote(docs, sv) {
+  const L = [];
+  const add = (nome, d, nota) => L.push({ nome, d: d || null, nota: nota || "" });
+  sv[2].forEach((k) => {
+    if (k === "ANTEC") return ANTEC_J.forEach(([j, n]) => add("Antecedentes · " + n, docMelhor(docs, (x) => ehAntec(x) && antecJustica(x) === j)));
+    if (k === "CRAF_RENOV") { const p = ckCrafsRenovar(docs); if (!p.length) add("CRAFs a renovar", null, "nenhum CRAF para renovar agora"); return p.forEach((x) => add("CRAF a renovar · " + (x.arma || x.descricao || "arma"), x)); }
+    if (k === "CRAF") return docs.filter((x) => x.tipo === "CRAF" && !(x.dias < 0)).forEach((x) => add("CRAF · " + (x.arma || x.descricao || "arma"), x));
+    if (k === "HABITUALIDADE") return add("Habitualidade", docMelhor(docs, (x) => /habitualidade/i.test([x.descricao, x.nome_tipo].join(" "))), "declaração do clube ou da liga");
+    if (k === "TAXA") return add("Comprovante da taxa", docMelhor(docs, (x) => x.tipo === "TAXA"), "pago no próprio pedido");
+    if (k === "DECL_IDONEIDADE") return add("Declaração de idoneidade", docMelhor(docs, (x) => x.tipo === k), "assinada no próprio pedido");
+    if (k === "CR") { const d = docMelhor(docs, (x) => x.tipo === "CR"); return add("Certificado de Registro (CR)", d); }
+    const it = CK_ITENS[k] || [k];
+    add(it[0], docMelhor(docs, (x) => x.tipo === k));
+  });
+  return L;
+}
+function ckMontar(box) {
+  if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  const sv = CK_SERV[ckServ], L = ckPacote(docsCarteira(), sv);
+  const sit = (p) => !p.d ? (p.nota ? ["", p.nota] : ["cr", "falta"]) : docSit(p.d);
+  const prontos = L.filter((p) => p.d && !(p.d.dias < 0)).length;
+  box.innerHTML = `<div class="card" style="margin-top:14px"><div class="rotulo">Pedido montado · ${esc(sv[0])}</div>
+    <p class="pequeno" style="margin:6px 0 10px">${prontos} de ${L.length} itens com documento em dia, na ordem do pedido. Toque em Abrir para baixar cada arquivo e anexar no Portal PF.</p>
+    <div class="lista">${L.map((p, i) => { const s = sit(p); return `<div class="linha"><div><div class="t">${i + 1}. ${esc(p.nome)}</div><div class="pequeno">${p.d ? esc(p.d.nome_tipo || p.d.descricao || "") + (p.d.validade ? " · até " + br(p.d.validade) : "") : esc(p.nota || "Envie este documento pelo botão acima ou pelo WhatsApp.")}</div></div><span style="display:flex;gap:6px;align-items:center"><span class="etiqueta ${s[0]}">${s[1]}</span>${p.d ? `<button class="btn sec" style="min-height:34px;padding:4px 10px" data-ckabrir="${esc(String(p.d.id))}">Abrir</button>` : ""}</span></div>`; }).join("")}</div>
+    <div class="acoes" style="margin-top:12px"><button class="btn sec" id="ck-copiar">Copiar a lista</button></div>
+    <p class="pequeno" style="margin-top:10px">Confira sempre a lista do serviço no Portal PF: a PF ou o despachante podem pedir outros itens conforme o caso.</p></div>`;
+  box.querySelectorAll("[data-ckabrir]").forEach((b) => b.onclick = async () => {
+    const t = b.textContent; b.disabled = true; b.textContent = "Abrindo…";
+    let r = null; try { r = await api("doc_link", { id: b.dataset.ckabrir }); } catch (e) {}
+    b.disabled = false; b.textContent = t;
+    if (!r || !r.ok || !r.url) { b.textContent = "Sem conexão"; setTimeout(() => { b.textContent = t; }, 2500); return; }
+    if (NATIVO && NATIVO.abrirExterno) NATIVO.abrirExterno(r.url); else window.open(r.url, "_blank", "noopener");
+  });
+  box.querySelector("#ck-copiar").onclick = async () => {
+    const txt = "Pedido: " + sv[0] + "\n" + L.map((p, i) => (i + 1) + ". " + p.nome + " — " + sit(p)[1] + (p.d && p.d.validade ? " (até " + br(p.d.validade) + ")" : "")).join("\n");
+    try { await navigator.clipboard.writeText(txt); box.querySelector("#ck-copiar").textContent = "Lista copiada ✓"; } catch (e) { box.querySelector("#ck-copiar").textContent = "Não deu para copiar"; }
+  };
 }
 function renderChecklist(c) {
   const docs = docsCarteira(), sv = CK_SERV[ckServ];
@@ -2890,10 +2941,11 @@ function renderChecklist(c) {
     <div class="card"><div class="rotulo">${sv[0]}</div><p class="pequeno" style="margin:6px 0 0">${sv[1]}</p></div>
     ${nFalta || nAt ? `<div class="aviso ${nFalta ? "critico" : "atencao"}" style="margin:12px 0"><b>${nFalta ? nFalta + " item(ns) faltando ou vencido(s)" : "Tudo enviado, com prazo perto"}</b><span class="pequeno">Envie pelo botão abaixo ou pelo WhatsApp do Ática.</span></div>` : `<div class="aviso info" style="margin:12px 0"><b>Tudo em dia no Ática</b><span class="pequeno">Confira as datas antes de protocolar.</span></div>`}
     <div class="lista">${linhas}</div>
-    <div class="acoes" style="margin-top:14px"><button class="btn" id="ck-enviar">Enviar documento</button></div>
+    <div class="acoes" style="margin-top:14px"><button class="btn" id="ck-enviar">Enviar documento</button><button class="btn sec" id="ck-montar">Montar o pedido</button></div><div id="ck-pacote"></div>
     <p class="pequeno" style="margin-top:14px">Lista de referência montada a partir das normas da Polícia Federal (IN 311/2025 e Decreto 11.615/2023). A PF ou o despachante podem pedir outros itens conforme o caso; confira sempre a lista do serviço no gov.br. Não é orientação jurídica.</p>`;
   c.querySelectorAll("[data-ck]").forEach((b) => b.onclick = () => { ckServ = b.dataset.ck; render(); });
   c.querySelector("#ck-enviar").onclick = () => irPara("documentos", "documentos");
+  c.querySelector("#ck-montar").onclick = () => ckMontar(c.querySelector("#ck-pacote"));
 }
 // ---- mapa de clubes, lojas e credenciados
 ICON.mapa = '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>';
