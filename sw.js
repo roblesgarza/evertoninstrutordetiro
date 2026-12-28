@@ -1,6 +1,6 @@
 // Service worker do app Everton CAC: guarda só a "casca" do painel para abrir offline.
 // Dados (API do Supabase) nunca são guardados em cache.
-const CACHE = "everton-cac-v1";
+const CACHE = "everton-cac-v2";
 const CASCA = ["/painel/", "/data/app/icon-192.png", "/data/app/icon-512.png", "/offline.html"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
