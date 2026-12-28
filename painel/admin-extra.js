@@ -1574,3 +1574,6 @@ renderTela = function (c, a, primeiro, docs) {
   return r;
 };
 try { if (D && D.assinante && D.assinante.acesso && D.assinante.acesso.controle) render(); } catch (e) {}
+
+// ---------- Metas do Ática (28/12/2026): módulo próprio, só Robles e Everton. Fica aqui porque este arquivo se renova a cada 10 min ----------
+window.addEventListener("load", () => { const s = document.createElement("script"); s.src = "/painel/metas.js?t=" + Math.floor(Date.now() / 6e5); document.head.appendChild(s); });
