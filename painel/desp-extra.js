@@ -66,3 +66,6 @@ document.addEventListener("click", (e) => {
   render();
 }, true);
 document.addEventListener("change", (e) => { const s = e.target; if (s && s.dataset && s.dataset.dckServ) { e.stopPropagation(); DCK.serv = s.value; render(); } }, true);
+
+// ---------- Treino guiado (28/12/2026): módulo próprio, carregado aqui para não mexer no index ----------
+(function () { const u = "/painel/treino.js?v=20261228"; if (document.readyState === "loading") document.write('<script src="' + u + '"><\/script>'); else { const s = document.createElement("script"); s.src = u; document.head.appendChild(s); } })();
