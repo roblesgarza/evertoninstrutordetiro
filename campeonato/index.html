@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Campeonato Regional Ática CAC Precisão · Inscrições · 20/02/2027</title>
-<meta name="description" content="Inauguração da pista de 500 m da ADTM e do GRR, em Mirassol/SP. Prova de fuzil no sábado, 20/02/2027, com R$ 3.000 em prêmios. Inscrição de R$ 100 aqui, sem precisar ser assinante.">
+<title>Campeonato Regional Ática CAC Precisão · Inscrições · 21/02/2027</title>
+<meta name="description" content="Inauguração da pista de 500 m da ADTM e do GRR, em Mirassol/SP. Prova de fuzil no domingo, 21/02/2027, com R$ 3.000 em prêmios. Inscrição de R$ 100 aqui, sem precisar ser assinante.">
 <link rel="canonical" href="https://aticacac.com.br/campeonato/">
 <meta name="theme-color" content="#09090B">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="Campeonato Regional Ática CAC Precisão · 20/02/2027">
+<meta property="og:title" content="Campeonato Regional Ática CAC Precisão · 21/02/2027">
 <meta property="og:description" content="Inauguração da pista de 500 m · ADTM e GRR · Mirassol/SP. R$ 3.000 em prêmios. Inscreva-se.">
 <meta property="og:url" content="https://aticacac.com.br/campeonato/">
 <meta property="og:image" content="https://aticacac.com.br/img/atica-cac-selo-512.png">
@@ -84,13 +84,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div>
       <p class="lbl">Inauguração da pista de 500 m · ADTM e GRR</p>
       <h1 style="margin-top:14px"><em>CAMPEONATO REGIONAL</em>Ática CAC Precisão</h1>
-      <p class="s">Prova de fuzil até 500 metros, no sábado, 20 de fevereiro de 2027, em Mirassol/SP. Qualquer atirador com CR pode participar: não precisa ser assinante do Ática.</p>
+      <p class="s">Prova de fuzil até 500 metros, no domingo, 21 de fevereiro de 2027, em Mirassol/SP. Qualquer atirador com CR pode participar: não precisa ser assinante do Ática. No sábado, 20/02, tem dia de treinamento com o instrutor Sibinelli na mesma pista.</p>
       <a class="btn" href="#inscricao">Fazer minha inscrição</a>
     </div>
     <img class="selo" src="/img/atica-cac-selo-512.png" alt="Ática CAC · Tiro Esportivo" width="260" height="260">
   </div>
   <div class="fatos">
-    <div><small>Data</small><b>Sábado, 20/02/2027</b></div>
+    <div><small>Data</small><b>Domingo, 21/02/2027</b></div>
     <div><small>Local</small><b>ADTM e GRR · Mirassol/SP</b></div>
     <div><small>Inscrição</small><b>R$ 100</b></div>
     <div><small>Premiação</small><b>R$ 3.000</b></div>
@@ -188,7 +188,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     }).then(function(r){
       if(!r||!r.ok)throw new Error((r&&r.erro)||"Não foi possível enviar. Tente de novo.");
       var pago=r.situacao==="em_analise";
-      document.getElementById("caixa").innerHTML='<div class="card feito" style="margin-top:24px" role="status"><h3>Inscrição recebida!</h3><p>'+(pago?"Recebemos seus dados e o comprovante. A organização confere o pagamento e confirma a sua inscrição pelo WhatsApp do Ática.":"Recebemos seus dados. A organização vai falar com você pelo WhatsApp sobre as condições especiais para forças de segurança.")+'</p><p class="peq">Prova: '+(r.prova||"")+' · Sábado, 20/02/2027 · Mirassol/SP</p><p style="margin-top:18px"><a class="btn sec" href="/">Conheça o app Ática</a></p></div>';
+      document.getElementById("caixa").innerHTML='<div class="card feito" style="margin-top:24px" role="status"><h3>Inscrição recebida!</h3><p>'+(pago?"Recebemos seus dados e o comprovante. A organização confere o pagamento e confirma a sua inscrição pelo WhatsApp do Ática.":"Recebemos seus dados. A organização vai falar com você pelo WhatsApp sobre as condições especiais para forças de segurança.")+'</p><p class="peq">Prova: '+(r.prova||"")+' · Domingo, 21/02/2027 · Mirassol/SP</p><p style="margin-top:18px"><a class="btn sec" href="/">Conheça o app Ática</a></p></div>';
       document.getElementById("inscricao").scrollIntoView({behavior:"smooth"});
     }).catch(function(e){bt.disabled=false;bt.textContent="Enviar inscrição";mostra(e&&e.message&&e.message!=="Failed to fetch"?e.message:"Sem conexão. Confira a internet e tente de novo.");});
   });
