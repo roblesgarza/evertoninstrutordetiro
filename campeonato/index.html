@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Campeonato Regional Ática CAC Precisão · Inscrições · 21/02/2027</title>
+<title>Campeonato Regional Ática CAC Precisão · Inscrições · 20 e 21/02/2027</title>
 <meta name="description" content="Inauguração da pista de 500 m da ADTM e do GRR, em Mirassol/SP. Prova de fuzil no domingo, 21/02/2027, com R$ 3.000 em prêmios. Inscrição de R$ 100 aqui, sem precisar ser assinante.">
 <link rel="canonical" href="https://aticacac.com.br/campeonato/">
 <meta name="theme-color" content="#09090B">
@@ -84,21 +84,31 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div>
       <p class="lbl">Inauguração da pista de 500 m · ADTM e GRR</p>
       <h1 style="margin-top:14px"><em>CAMPEONATO REGIONAL</em>Ática CAC Precisão</h1>
-      <p class="s">Prova de fuzil até 500 metros, no domingo, 21 de fevereiro de 2027, em Mirassol/SP. Qualquer atirador com CR pode participar: não precisa ser assinante do Ática. No sábado, 20/02, tem dia de treinamento com o instrutor Sibinelli na mesma pista.</p>
+      <p class="s">Prova de fuzil até 500 metros, no domingo, 21 de fevereiro de 2027, em Mirassol/SP. Qualquer atirador com CR pode participar: não precisa ser assinante do Ática. No sábado, 20/02, tem dia de treinamento com o instrutor Sibinelli na mesma pista. Você pode se inscrever em um dos dias ou nos dois.</p>
       <a class="btn" href="#inscricao">Fazer minha inscrição</a>
     </div>
     <img class="selo" src="/img/atica-cac-selo-512.png" alt="Ática CAC · Tiro Esportivo" width="260" height="260">
   </div>
   <div class="fatos">
-    <div><small>Data</small><b>Domingo, 21/02/2027</b></div>
+    <div><small>Sábado, 20/02</small><b>Treinamento · R$ 600</b></div>
+    <div><small>Domingo, 21/02</small><b>Campeonato · R$ 100</b></div>
     <div><small>Local</small><b>ADTM e GRR · Mirassol/SP</b></div>
-    <div><small>Inscrição</small><b>R$ 100</b></div>
     <div><small>Premiação</small><b>R$ 3.000</b></div>
   </div>
 </div>
 
 <section><div class="wrap">
-  <p class="lbl">Escolha a sua prova</p>
+  <p class="lbl">Sábado, 20/02/2027 · véspera do campeonato</p>
+  <h2 style="margin-top:10px">Dia de treinamento com Sibinelli</h2>
+  <div class="g2">
+    <div class="card"><h3>Treine na pista nova antes da prova</h3>
+      <ul><li>Treino de fuzil com o instrutor Sibinelli</li><li>Na pista de 500 m da ADTM e do GRR, em Mirassol/SP</li><li>No dia seguinte, o campeonato</li></ul></div>
+    <div class="card premio"><span class="sub">Investimento</span><b>R$ 600</b><p class="peq" style="margin:10px 0 0">A inscrição é feita aqui, junto com a do campeonato ou separada. Horário e programação serão informados pelo WhatsApp do Ática aos inscritos.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <p class="lbl">Domingo, 21/02/2027 · escolha a sua prova</p>
   <h2 style="margin-top:10px">Duas provas, para dois tipos de atirador</h2>
   <div class="g2">
     <div class="card"><p class="lbl">Prova 1 · principal</p><h3 style="margin-top:8px">Precisão</h3>
@@ -123,9 +133,16 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section id="inscricao"><div class="wrap" style="max-width:760px">
   <p class="lbl">Inscrição</p>
   <h2 style="margin-top:10px">Garanta a sua vaga</h2>
-  <p class="sub" style="margin:10px 0 0">Preencha os dados, faça o Pix de R$ 100 e anexe o comprovante. A organização confere o pagamento e confirma a sua inscrição pelo WhatsApp do Ática.</p>
+  <p class="sub" style="margin:10px 0 0">Marque o que você quer fazer, preencha os dados, faça o Pix do valor total e anexe o comprovante. A organização confere o pagamento e confirma a sua inscrição pelo WhatsApp do Ática.</p>
   <div id="caixa">
   <form id="f" novalidate>
+    <div>
+      <div style="font-size:13px;color:#C4C4CC;font-weight:600;margin-bottom:6px">Quero participar de</div>
+      <div class="provas dias">
+        <label><input type="checkbox" name="treino" id="q-treino"><b>Sábado, 20/02 · Treinamento</b><span class="peq">Com Sibinelli · R$ 600</span></label>
+        <label><input type="checkbox" name="campeonato" id="q-camp" checked><b>Domingo, 21/02 · Campeonato</b><span class="peq">Prova de fuzil · R$ 100</span></label>
+      </div>
+    </div>
     <label>Nome completo<input type="text" name="nome" autocomplete="name" maxlength="80" required></label>
     <div class="f2">
       <label>WhatsApp (com DDD)<input type="tel" name="whatsapp" autocomplete="tel" inputmode="tel" placeholder="(17) 99999-9999" maxlength="20" required></label>
@@ -136,19 +153,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       <label>UF<select name="uf" required><option>SP</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SE</option><option>TO</option></select></label>
       <label>Clube (opcional)<input type="text" name="clube" maxlength="60" placeholder="ADTM, GRR…"></label>
     </div>
-    <div>
-      <div style="font-size:13px;color:#C4C4CC;font-weight:600;margin-bottom:6px">Prova</div>
+    <div id="bloco-prova">
+      <div style="font-size:13px;color:#C4C4CC;font-weight:600;margin-bottom:6px">Prova do campeonato</div>
       <div class="provas">
         <label><input type="radio" name="prova" value="precisao" required><b>Precisão</b><span class="peq">Equipamento livre · 300, 400 e 500 m</span></label>
         <label><input type="radio" name="prova" value="percurso"><b>Percurso</b><span class="peq">T4 ou similar · distâncias mais curtas</span></label>
       </div>
     </div>
+    <div class="f2">
+      <label>Arma que vai usar (opcional)<input type="text" name="arma" maxlength="80" placeholder="Modelo e calibre"></label>
+      <label class="arq" style="margin:0">Guia de trânsito (opcional, foto ou PDF)<input type="file" name="guia" id="guia" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+    </div>
     <label class="chk"><input type="checkbox" name="forca" id="forca"><span>Sou integrante de força de segurança (condições especiais)</span></label>
     <label id="corp" hidden>Corporação<input type="text" name="corporacao" maxlength="60" placeholder="PM, PC, GCM, Exército…"></label>
-    <p class="peq" id="forca-txt" hidden style="margin:-4px 0 0">Para forças de segurança, a organização entra em contato pelo WhatsApp com as condições especiais. Você pode enviar a inscrição sem comprovante.</p>
+    <p class="peq" id="forca-txt" hidden style="margin:-4px 0 0">Para forças de segurança, a organização entra em contato pelo WhatsApp com as condições especiais do campeonato, que fica fora do Pix. O treinamento de sábado tem o valor normal.</p>
     <div id="pagar">
-      <div class="pix"><div><div class="peq">Pix (chave CNPJ) · valor <b style="color:var(--txt)">R$ 100,00</b></div><div class="k">70.304.070/0001-19</div><div class="peq">ATICA CAC MIRASSOL LTDA</div></div><button type="button" class="btn sec" id="copiar">Copiar chave</button></div>
-      <label class="arq" style="margin-top:14px">Comprovante do Pix (foto ou PDF, até 10 MB)<input type="file" name="arq" id="arq" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+      <div class="pix"><div><div class="peq">Pix (chave CNPJ) · valor total <b style="color:var(--txt)" id="total">R$ 100,00</b></div><div class="k">70.304.070/0001-19</div><div class="peq">ATICA CAC MIRASSOL LTDA</div></div><button type="button" class="btn sec" id="copiar">Copiar chave</button></div>
+      <label class="arq" style="margin-top:14px">Comprovante do Pix (foto ou PDF, até 8 MB)<input type="file" name="arq" id="arq" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
     </div>
     <label class="chk"><input type="checkbox" name="aceite" required><span>Declaro que tenho mais de 18 anos e CR válido, e que os dados acima são verdadeiros.</span></label>
     <label class="hp" aria-hidden="true">Não preencha<input type="text" name="site" tabindex="-1" autocomplete="off"></label>
@@ -167,28 +188,34 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   var API="https://qlgumtqedhlkkgpoydvs.supabase.co/functions/v1/evento-api";
   var f=document.getElementById("f"),erro=document.getElementById("erro"),bt=document.getElementById("enviar"),forca=document.getElementById("forca");
   function mostra(t){erro.textContent=t;erro.hidden=!t;if(t)erro.scrollIntoView({block:"center",behavior:"smooth"});}
-  forca.addEventListener("change",function(){var s=forca.checked;document.getElementById("corp").hidden=!s;document.getElementById("forca-txt").hidden=!s;});
+  var qT=document.getElementById("q-treino"),qC=document.getElementById("q-camp");
+  function total(){return (qT.checked?600:0)+(qC.checked&&!forca.checked?100:0);}
+  function atualiza(){var s=forca.checked,t=total();document.getElementById("corp").hidden=!s;document.getElementById("forca-txt").hidden=!s;document.getElementById("bloco-prova").hidden=!qC.checked;document.getElementById("pagar").hidden=t===0;document.getElementById("total").textContent="R$ "+t.toLocaleString("pt-BR")+",00";}
+  [forca,qT,qC].forEach(function(e){e.addEventListener("change",atualiza);});atualiza();
   var cp=document.getElementById("copiar");
   cp.addEventListener("click",function(){var k="70304070000119";(navigator.clipboard?navigator.clipboard.writeText(k):Promise.reject()).then(function(){cp.textContent="Copiada!";},function(){cp.textContent="Copie: "+k;});});
   function ler(arq){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(",")[1]||"");};r.onerror=no;r.readAsDataURL(arq);});}
   f.addEventListener("submit",function(ev){
     ev.preventDefault();mostra("");
-    var d=new FormData(f),arq=document.getElementById("arq").files[0];
-    var b={acao:"inscrever",nome:d.get("nome"),whatsapp:d.get("whatsapp"),cr:d.get("cr"),cidade:d.get("cidade"),uf:d.get("uf"),clube:d.get("clube"),prova:d.get("prova")||"",forca:forca.checked,corporacao:d.get("corporacao"),aceite:!!d.get("aceite"),site:d.get("site")};
+    var d=new FormData(f),arq=document.getElementById("arq").files[0],guia=document.getElementById("guia").files[0],t=total();
+    var b={acao:"inscrever",treino:qT.checked,campeonato:qC.checked,nome:d.get("nome"),whatsapp:d.get("whatsapp"),cr:d.get("cr"),cidade:d.get("cidade"),uf:d.get("uf"),clube:d.get("clube"),prova:qC.checked?(d.get("prova")||""):"",arma:d.get("arma"),forca:forca.checked,corporacao:d.get("corporacao"),aceite:!!d.get("aceite"),site:d.get("site")};
+    if(!b.treino&&!b.campeonato)return mostra("Marque pelo menos um: o treinamento de sábado ou o campeonato de domingo.");
     if(!String(b.nome||"").trim()||String(b.nome).trim().indexOf(" ")<0)return mostra("Informe seu nome completo.");
     if(String(b.whatsapp||"").replace(/\D/g,"").length<10)return mostra("Informe o WhatsApp com DDD.");
-    if(!b.prova)return mostra("Escolha a prova: Precisão ou Percurso.");
-    if(!b.forca&&!arq)return mostra("Anexe o comprovante do Pix de R$ 100.");
-    if(arq&&arq.size>10*1024*1024)return mostra("O comprovante precisa ter até 10 MB.");
+    if(b.campeonato&&!b.prova)return mostra("Escolha a prova do campeonato: Precisão ou Percurso.");
+    if(t>0&&!arq)return mostra("Anexe o comprovante do Pix de R$ "+t+".");
+    if(arq&&arq.size>8*1024*1024)return mostra("O comprovante precisa ter até 8 MB.");
+    if(guia&&guia.size>8*1024*1024)return mostra("A guia de trânsito precisa ter até 8 MB.");
     if(!b.aceite)return mostra("Confirme a declaração no fim do formulário.");
     bt.disabled=true;bt.textContent="Enviando…";
-    (arq?ler(arq):Promise.resolve("")).then(function(dados){
-      if(arq){b.arquivo=dados;b.mime=arq.type;}
+    Promise.all([t>0&&arq?ler(arq):Promise.resolve(""),guia?ler(guia):Promise.resolve("")]).then(function(v){
+      if(t>0&&arq){b.arquivo=v[0];b.mime=arq.type;}
+      if(guia){b.guia_arquivo=v[1];b.guia_mime=guia.type;}
       return fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json();});
     }).then(function(r){
       if(!r||!r.ok)throw new Error((r&&r.erro)||"Não foi possível enviar. Tente de novo.");
       var pago=r.situacao==="em_analise";
-      document.getElementById("caixa").innerHTML='<div class="card feito" style="margin-top:24px" role="status"><h3>Inscrição recebida!</h3><p>'+(pago?"Recebemos seus dados e o comprovante. A organização confere o pagamento e confirma a sua inscrição pelo WhatsApp do Ática.":"Recebemos seus dados. A organização vai falar com você pelo WhatsApp sobre as condições especiais para forças de segurança.")+'</p><p class="peq">Prova: '+(r.prova||"")+' · Domingo, 21/02/2027 · Mirassol/SP</p><p style="margin-top:18px"><a class="btn sec" href="/">Conheça o app Ática</a></p></div>';
+      document.getElementById("caixa").innerHTML='<div class="card feito" style="margin-top:24px" role="status"><h3>Inscrição recebida!</h3><p>'+(pago?"Recebemos seus dados e o comprovante. A organização confere o pagamento e confirma a sua inscrição pelo WhatsApp do Ática.":"Recebemos seus dados. A organização vai falar com você pelo WhatsApp sobre as condições especiais para forças de segurança.")+(b.forca&&pago&&r.prova?" Sobre o campeonato, a organização fala com você pelo WhatsApp com as condições especiais.":"")+'</p><p class="peq">'+[r.treino?"Sábado, 20/02: treinamento":"",r.prova?"Domingo, 21/02: campeonato, prova "+r.prova:""].filter(Boolean).join(" · ")+' · Mirassol/SP</p><p style="margin-top:18px"><a class="btn sec" href="/">Conheça o app Ática</a></p></div>';
       document.getElementById("inscricao").scrollIntoView({behavior:"smooth"});
     }).catch(function(e){bt.disabled=false;bt.textContent="Enviar inscrição";mostra(e&&e.message&&e.message!=="Failed to fetch"?e.message:"Sem conexão. Confira a internet e tente de novo.");});
   });
