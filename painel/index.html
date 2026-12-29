@@ -572,22 +572,25 @@ const ICON = {
 const MENU = [["painel", "Início", "Início"], ["documentos", "Documentos", "Docs"], ["balistica", "Balística", "Balística"], ["caderneta", "Caderneta", "Caderneta"], ["caca", "Manejo de javali", "Manejo"], ["conta", "Conta", "Conta"]];
 function montarMenu() {
   // botão "Clube" no menu para gestor/operador de clube e administradores (30/11/2026)
-  const temClube = (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) || (D && D.assinante && D.assinante.admin);
+  const temClube = !(D && D.assinante && D.assinante._admin) && ((typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) || (D && D.assinante && D.assinante.admin));
   const itens = temClube ? MENU.flatMap((m) => m[0] === "conta" ? [["clube", "Clube de tiro", "Clube"], m] : [m]) : MENU;
   $("#menu").innerHTML = itens.map(([k, t, curto]) => `<button data-t="${k}" class="${k === tela ? "ativo" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICON[k]}</svg><span class="nl">${t}</span><span class="nc">${curto}</span></button>`).join("");
   $("#menu").querySelectorAll("button").forEach((b) => b.onclick = () => irPara(b.dataset.t, ""));
 }
 
+// No app instalado, a conta de administrador aparece como a de um atirador comum (29/12/2026):
+// administração, metas, clube e demais telas da equipe ficam só no painel pela web. _admin guarda o papel real.
+function modoApp(r) { const a = r && r.assinante; if (NATIVO && a && a.admin) { a._admin = true; a.admin = false; a.crm = false; a.acesso = null; } return r; }
 async function carregar() {
   $("#login").style.display = "none"; $("#app").style.display = "block";
   $("#conteudo").innerHTML = '<p class="pequeno">Carregando sua ficha…</p>';
   const r = await api("dados");
   if (!r.ok) {
     const cache = (() => { try { return JSON.parse(guardar.get("cac_cache") || "null"); } catch { return null; } })();
-    if (r.offline && cache && cache.D) { D = cache.D; D._offline = cache.em; montarMenu(); render(); offFaixa(); return; }
+    if (r.offline && cache && cache.D) { D = modoApp(cache.D); D._offline = cache.em; montarMenu(); render(); offFaixa(); return; }
     if (r.erro) $("#conteudo").innerHTML = `<p class="cr">${esc(r.erro)}</p>`; return;
   }
-  D = r; montarMenu(); render();
+  D = modoApp(r); montarMenu(); render();
   if (typeof clbListar === "function") clbListar();
   guardar.set("cac_cache", JSON.stringify({ em: Date.now(), D: r }));
   offFaixa(); setTimeout(() => { offEnviar(false); offGuardarDocs(); }, 2500);
@@ -4410,7 +4413,7 @@ function renderTela0(c, a, primeiro, docs) {
       ${crit ? `<div class="alerta"><b class="cr tit" style="font-size:18px">${crit} ${crit > 1 ? "pontos exigem" : "ponto exige"} ação</b><span class="pequeno">Resolva antes que afete seu CR ou seu direito de transportar.</span></div>`
              : `<div class="alerta verde"><b class="ok tit" style="font-size:18px">Tudo sob controle</b><span class="pequeno">Nenhum ponto crítico hoje. A gente avisa no WhatsApp quando algo se aproximar.</span></div>`}
       
-      ${ENVIO_DOC}<div id="envio"></div>
+      ${ENVIO_DOC}<div id="envio"></div>${govbrCartao()}
       <div class="grade g4">
         <div class="card"><div class="rotulo">Certificado de Registro</div><div class="grande ${cr && cr.validade ? cor(cr.dias) : "at"}">${cr && cr.validade ? br(cr.validade) : "a informar"}</div><div class="pequeno">${cr && cr.validade ? prazo(cr.dias) : "mande o CR pelo WhatsApp"}</div></div>
         <div class="card"><div class="rotulo">Acervo</div><div class="grande">${D.resumo.armas}</div><div class="pequeno">armas com CRAF${D.resumo.autorizacoes ? ` · ${D.resumo.autorizacoes} autorização(ões) em andamento` : ""}</div></div>
@@ -4528,7 +4531,7 @@ function renderTela0(c, a, primeiro, docs) {
     c.innerHTML = `<div class="topo"><div><h2>Documentos</h2><p>Fotografe ou envie o documento: a gente lê, guarda e a nossa equipe confere. Se preferir, mande pelo WhatsApp.</p></div>
         <div class="acoes"><button class="btn" id="bt-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Fotografar documento</button><button class="btn sec" id="bt-arquivo">Enviar arquivo ou PDF</button></div></div>
       <div id="envio"></div>
-      ${NATIVO && NATIVO.importarPortalPF && D.assinante && D.assinante.admin ? `<div class="opcao" style="margin-bottom:12px"><div><div class="t">Importar do Portal PF (gov.br) <span class="etiqueta at">em teste</span></div><div class="pequeno">Você entra com a sua conta gov.br dentro do app e o Ática puxa os seus processos e documentos. A senha não passa pelo Ática.</div></div><button class="btn sec" id="bt-govbr">Importar</button></div>` : ""}
+      ${govbrCartao()}
       <div class="opcao" style="margin-bottom:12px"><div><div class="t">Vai fazer um pedido na PF?</div><div class="pequeno">${IOS ? "Veja o que falta para a autorização de aquisição, a renovação do CR ou a guia." : "Veja o que falta para comprar arma, renovar o CR ou pedir guia."}</div></div><button class="btn sec" id="bt-checklist">Checklist</button></div>
       ${docsTodos.length > 5 ? `<label style="display:block;margin-bottom:12px">Buscar nos meus documentos<input id="doc-busca" type="search" placeholder="Arma, número, tipo ou clube" value="${esc(DB.q)}" autocomplete="off"></label>${DB.q.trim() ? `<p class="pequeno" style="margin:-4px 0 12px">${docs.length} de ${docsTodos.length} documento(s)${docs.length ? "" : ". Nada com essa busca."}</p>` : ""}` : ""}
       ${!DB.q.trim() && (!temLaudo("EXAME_TECNICO") || !temLaudo("EXAME_PSICOLOGICO")) ? `<div class="aviso atencao" style="margin-bottom:12px"><b>Laudos para o CR</b><span class="pequeno">Exigidos na revalidação do CR (pedir até 30 dias antes do vencimento). ${!temLaudo("EXAME_PSICOLOGICO") ? "Falta o laudo psicológico. " : ""}${!temLaudo("EXAME_TECNICO") ? "Falta o comprovante de capacidade técnica." : ""}</span></div>` : ""}
@@ -4552,7 +4555,7 @@ function renderTela0(c, a, primeiro, docs) {
       Promise.resolve(api("documento_manter", { id, manter: true })).then((r) => { if (r && r.ok === false) { x.disabled = false; alert(r.erro || "Não foi possível restaurar agora."); return; }
         try { const i = (D.arquivo || []).findIndex((q) => q.id === id); if (i >= 0) { const d = D.arquivo.splice(i, 1)[0]; delete d.motivo; delete d.renovado_ate; d.manter = true; D.documentos.push(d); } } catch (e) {} render(); })
         .catch(() => { x.disabled = false; alert("Sem conexão. Tente restaurar de novo quando a internet voltar."); }); });
-    $("#bt-foto").onclick = fotografar; { const g = $("#bt-govbr"); if (g) g.onclick = importarGovbr; }
+    $("#bt-foto").onclick = fotografar;
     $("#bt-arquivo").onclick = () => $("#arq").click();
     $("#bt-checklist").onclick = () => irPara("documentos", "checklist");
   }
@@ -4566,7 +4569,7 @@ function renderTela0(c, a, primeiro, docs) {
         <div class="opcao"><div><div class="t">Como usar o Ática</div><div class="pequeno">Passo a passo do app e do WhatsApp, com o que falta você fazer.</div></div><button class="btn sec" id="bt-ajuda">Abrir</button></div>
         <div class="opcao"><div><div class="t">Minha ficha cadastral</div><div class="pequeno">Dados pessoais, endereço, profissão e CR para declarações e requerimentos.</div></div><button class="btn sec" id="bt-ficha">Abrir</button></div>
         <div class="opcao"><div><div class="t">Despachantes e instrutores</div><div class="pequeno">Autorize quem cuida dos seus processos e laudos.</div></div><button class="btn sec" id="bt-desp">Abrir</button></div>
-        ${(D.assinante && D.assinante.admin) || (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) ? '<div class="opcao"><div><div class="t">Clube de tiro</div><div class="pequeno">Estoque de munição, saídas pelo celular, atiradores, acervo e relatório.</div></div><button class="btn sec" id="bt-clube">Abrir</button></div>' : ""}
+        ${!(D.assinante && D.assinante._admin) && ((D.assinante && D.assinante.admin) || (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length)) ? '<div class="opcao"><div><div class="t">Clube de tiro</div><div class="pequeno">Estoque de munição, saídas pelo celular, atiradores, acervo e relatório.</div></div><button class="btn sec" id="bt-clube">Abrir</button></div>' : ""}
         <div class="opcao"><div><div class="t">Falar com o Ática</div><div class="pequeno">Dúvidas, documentos e atendimento pelo WhatsApp.</div></div><a class="wpp" href="https://wa.me/5517991364877" target="_blank" rel="noopener">WhatsApp</a></div>
         <div class="opcao"><div><div class="t">Política de privacidade</div><div class="pequeno">Como seus dados e documentos são guardados.</div></div><a href="${SITE}/privacidade/" target="_blank" rel="noopener">Abrir</a></div>
         <div class="opcao" style="flex-wrap:wrap"><div><div class="t">Senha de acesso</div><div class="pequeno">Crie ou troque a senha usada para entrar.</div></div><button class="btn sec" id="bt-senha">Alterar</button>
@@ -4634,6 +4637,8 @@ function reduzirFoto(arquivo) {
   });
 }
 const lerBase64 = (arquivo) => new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = falha; fr.readAsDataURL(arquivo); });
+function govbrCartao() { return NATIVO && NATIVO.importarPortalPF && D && D.assinante && (D.assinante.admin || D.assinante._admin) ? `<div class="opcao" style="margin-bottom:12px"><div><div class="t">Importar do Portal PF (gov.br) <span class="etiqueta at">em teste</span></div><div class="pequeno">Você entra com a sua conta gov.br dentro do app e o Ática puxa os seus processos e documentos. A senha não passa pelo Ática.</div></div><button class="btn sec" data-govbr>Importar</button></div>` : ""; }
+document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-govbr]"); if (b) importarGovbr(); });
 function statusEnvio(html) { const el = $("#envio"); if (el) el.innerHTML = html; }
 async function enviarDocumento(base64, mime) {
   statusEnvio('<div class="card"><span class="carregando"></span>Lendo o documento… isso leva alguns segundos.</div>');
