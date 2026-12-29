@@ -572,7 +572,7 @@ const ICON = {
 const MENU = [["painel", "Início", "Início"], ["documentos", "Documentos", "Docs"], ["balistica", "Balística", "Balística"], ["caderneta", "Caderneta", "Caderneta"], ["caca", "Manejo de javali", "Manejo"], ["conta", "Conta", "Conta"]];
 function montarMenu() {
   // botão "Clube" no menu para gestor/operador de clube e administradores (30/11/2026)
-  const temClube = !(D && D.assinante && D.assinante._admin) && ((typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) || (D && D.assinante && D.assinante.admin));
+  const temClube = !IOS && !(D && D.assinante && D.assinante._admin) && ((typeof CLB !== "undefined" && CLB.lista && CLB.lista.length) || (D && D.assinante && D.assinante.admin));
   const itens = temClube ? MENU.flatMap((m) => m[0] === "conta" ? [["clube", "Clube de tiro", "Clube"], m] : [m]) : MENU;
   $("#menu").innerHTML = itens.map(([k, t, curto]) => `<button data-t="${k}" class="${k === tela ? "ativo" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICON[k]}</svg><span class="nl">${t}</span><span class="nc">${curto}</span></button>`).join("");
   $("#menu").querySelectorAll("button").forEach((b) => b.onclick = () => irPara(b.dataset.t, ""));
@@ -3966,7 +3966,7 @@ function renderAjuda(c) {
       <li>Vendeu arma, munição ou acessório? Em ${B("Entregar documentos e notas")} no cartão do cliente, envie a nota fiscal: ela vai para ${B("Documentos › Notas fiscais")} do atirador e ele recebe o aviso no WhatsApp.</li></ol>
       <div class="aviso info"><b>Equipe do escritório</b><span class="pequeno">Cada pessoa da equipe tem login próprio, ligado ao mesmo despachante, e vê os mesmos clientes. Para incluir alguém, fale com o Ática pelo WhatsApp. Alterações do cadastro do despachante são feitas pelo responsável.</span></div>`);
   }
-  if (clube || adm) {
+  if ((clube || adm) && !IOS) {
     h += `<h3 class="sec-tit">Para clubes de tiro</h3>`;
     h += ajSec("clube", "Módulo do clube", "Estoque, saídas de munição e relatório", `<ol>
       <li>Abra ${B("Clube de tiro")} no menu. Cadastre ou importe os atiradores do clube e o estoque.</li>
@@ -4326,6 +4326,7 @@ function renderTela(c, a, primeiro, docs) {
   if (tela === "admin") return renderAdmin(c);
   if (tela === "desp") return renderDesp(c);
   if (tela === "lote") return renderLote(c); if (tela === "ajuda") return renderAjuda(c);
+  if (tela === "clube" && IOS) { tela = "painel"; return render(); } // clube de tiro fica fora do app do iPhone (29/12/2026)
   if (tela === "clube") { if (typeof renderClube === "function") return renderClube(c); c.innerHTML = '<div class="card">Carregando…</div>'; return; }
   const hub = HUBS[tela];
   if (!hub) { subTela = ""; return renderTela0(c, a, primeiro, docs); }
@@ -4569,7 +4570,7 @@ function renderTela0(c, a, primeiro, docs) {
         <div class="opcao"><div><div class="t">Como usar o Ática</div><div class="pequeno">Passo a passo do app e do WhatsApp, com o que falta você fazer.</div></div><button class="btn sec" id="bt-ajuda">Abrir</button></div>
         <div class="opcao"><div><div class="t">Minha ficha cadastral</div><div class="pequeno">Dados pessoais, endereço, profissão e CR para declarações e requerimentos.</div></div><button class="btn sec" id="bt-ficha">Abrir</button></div>
         <div class="opcao"><div><div class="t">Despachantes e instrutores</div><div class="pequeno">Autorize quem cuida dos seus processos e laudos.</div></div><button class="btn sec" id="bt-desp">Abrir</button></div>
-        ${!(D.assinante && D.assinante._admin) && ((D.assinante && D.assinante.admin) || (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length)) ? '<div class="opcao"><div><div class="t">Clube de tiro</div><div class="pequeno">Estoque de munição, saídas pelo celular, atiradores, acervo e relatório.</div></div><button class="btn sec" id="bt-clube">Abrir</button></div>' : ""}
+        ${!IOS && !(D.assinante && D.assinante._admin) && ((D.assinante && D.assinante.admin) || (typeof CLB !== "undefined" && CLB.lista && CLB.lista.length)) ? '<div class="opcao"><div><div class="t">Clube de tiro</div><div class="pequeno">Estoque de munição, saídas pelo celular, atiradores, acervo e relatório.</div></div><button class="btn sec" id="bt-clube">Abrir</button></div>' : ""}
         <div class="opcao"><div><div class="t">Falar com o Ática</div><div class="pequeno">Dúvidas, documentos e atendimento pelo WhatsApp.</div></div><a class="wpp" href="https://wa.me/5517991364877" target="_blank" rel="noopener">WhatsApp</a></div>
         <div class="opcao"><div><div class="t">Política de privacidade</div><div class="pequeno">Como seus dados e documentos são guardados.</div></div><a href="${SITE}/privacidade/" target="_blank" rel="noopener">Abrir</a></div>
         <div class="opcao" style="flex-wrap:wrap"><div><div class="t">Senha de acesso</div><div class="pequeno">Crie ou troque a senha usada para entrar.</div></div><button class="btn sec" id="bt-senha">Alterar</button>
