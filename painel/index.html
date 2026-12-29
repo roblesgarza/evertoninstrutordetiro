@@ -4528,6 +4528,7 @@ function renderTela0(c, a, primeiro, docs) {
     c.innerHTML = `<div class="topo"><div><h2>Documentos</h2><p>Fotografe ou envie o documento: a gente lê, guarda e a nossa equipe confere. Se preferir, mande pelo WhatsApp.</p></div>
         <div class="acoes"><button class="btn" id="bt-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>Fotografar documento</button><button class="btn sec" id="bt-arquivo">Enviar arquivo ou PDF</button></div></div>
       <div id="envio"></div>
+      ${NATIVO && NATIVO.importarPortalPF && D.assinante && D.assinante.admin ? `<div class="opcao" style="margin-bottom:12px"><div><div class="t">Importar do Portal PF (gov.br) <span class="etiqueta at">em teste</span></div><div class="pequeno">Você entra com a sua conta gov.br dentro do app e o Ática puxa os seus processos e documentos. A senha não passa pelo Ática.</div></div><button class="btn sec" id="bt-govbr">Importar</button></div>` : ""}
       <div class="opcao" style="margin-bottom:12px"><div><div class="t">Vai fazer um pedido na PF?</div><div class="pequeno">${IOS ? "Veja o que falta para a autorização de aquisição, a renovação do CR ou a guia." : "Veja o que falta para comprar arma, renovar o CR ou pedir guia."}</div></div><button class="btn sec" id="bt-checklist">Checklist</button></div>
       ${docsTodos.length > 5 ? `<label style="display:block;margin-bottom:12px">Buscar nos meus documentos<input id="doc-busca" type="search" placeholder="Arma, número, tipo ou clube" value="${esc(DB.q)}" autocomplete="off"></label>${DB.q.trim() ? `<p class="pequeno" style="margin:-4px 0 12px">${docs.length} de ${docsTodos.length} documento(s)${docs.length ? "" : ". Nada com essa busca."}</p>` : ""}` : ""}
       ${!DB.q.trim() && (!temLaudo("EXAME_TECNICO") || !temLaudo("EXAME_PSICOLOGICO")) ? `<div class="aviso atencao" style="margin-bottom:12px"><b>Laudos para o CR</b><span class="pequeno">Exigidos na revalidação do CR (pedir até 30 dias antes do vencimento). ${!temLaudo("EXAME_PSICOLOGICO") ? "Falta o laudo psicológico. " : ""}${!temLaudo("EXAME_TECNICO") ? "Falta o comprovante de capacidade técnica." : ""}</span></div>` : ""}
@@ -4551,7 +4552,7 @@ function renderTela0(c, a, primeiro, docs) {
       Promise.resolve(api("documento_manter", { id, manter: true })).then((r) => { if (r && r.ok === false) { x.disabled = false; alert(r.erro || "Não foi possível restaurar agora."); return; }
         try { const i = (D.arquivo || []).findIndex((q) => q.id === id); if (i >= 0) { const d = D.arquivo.splice(i, 1)[0]; delete d.motivo; delete d.renovado_ate; d.manter = true; D.documentos.push(d); } } catch (e) {} render(); })
         .catch(() => { x.disabled = false; alert("Sem conexão. Tente restaurar de novo quando a internet voltar."); }); });
-    $("#bt-foto").onclick = fotografar;
+    $("#bt-foto").onclick = fotografar; { const g = $("#bt-govbr"); if (g) g.onclick = importarGovbr; }
     $("#bt-arquivo").onclick = () => $("#arq").click();
     $("#bt-checklist").onclick = () => irPara("documentos", "checklist");
   }
@@ -4645,6 +4646,21 @@ async function enviarDocumento(base64, mime) {
   else if (tela === "caca" && cacaDocAlvo) { const C = cacaLer(), al = cacaDocAlvo, ch = CACA_GERAL.includes(al.k) ? "_" : al.prop; C.docs = C.docs || {}; C.docs[ch] = C.docs[ch] || {}; (C.docs[ch][al.k] = C.docs[ch][al.k] || []).push({ em: new Date().toISOString(), tipo: r.nome_tipo || "" }); if (al.ctf && r.validade && (!C.ctf || r.validade > C.ctf)) C.ctf = r.validade; cacaGravar(C); cacaDocAlvo = null; if (al.ctf) subTela = "ctf"; else { cacaPasta = al.prop; subTela = "propriedades"; } montarMenu(); render(); window.scrollTo(0, 0); }
   else { tela = "documentos"; montarMenu(); render(); }
   statusEnvio(`<div class="aviso ${r.vencido ? "atencao" : "info"}"><b>${esc(r.nome_tipo[0].toUpperCase() + r.nome_tipo.slice(1))} recebido ✓</b><span class="pequeno">${r.arma ? esc(r.arma) + " · " : ""}${r.validade ? (r.vencido ? "venceu em " : "válido até ") + br(r.validade) : (r.nome_tipo === "nota fiscal" ? "guardada em Documentos › Notas fiscais" : "sem validade lida")} · a nossa equipe vai conferir.</span></div>`);
+}
+// Importar do Portal PF (gov.br): só no app Android com o importador e, por enquanto, só para administradores (em teste, 29/12/2026).
+// O atirador entra com a própria conta gov.br no navegador interno do app; só os PDFs voltam para cá.
+async function importarGovbr() {
+  if (!NATIVO || !NATIVO.importarPortalPF) return;
+  let n = 0;
+  statusEnvio('<div class="card"><span class="carregando"></span>Abrindo o Portal PF… Entre com a sua conta gov.br e, na lista de solicitações, toque em Importar na faixa do rodapé.</div>');
+  try {
+    const r = await NATIVO.importarPortalPF(async (f) => { n++; try { await enviarDocumento(f.base64, f.mime || "application/pdf"); } catch (e) {} }, () => {});
+    if (r && r.ok === false) statusEnvio(`<div class="aviso critico"><b>Não foi possível abrir o Portal PF</b><span class="pequeno">${esc(String(r.motivo || "Tente de novo."))}</span></div>`);
+    else if (!n) statusEnvio('<div class="aviso info"><b>Nenhum documento veio do Portal PF</b><span class="pequeno">Se você entrou no portal e tocou em Importar, anote o que apareceu na faixa preta do rodapé e avise a nossa equipe.</span></div>');
+    else statusEnvio(`<div class="aviso info"><b>${n} documento(s) recebidos do Portal PF</b><span class="pequeno">Os repetidos são descartados. Os novos aparecem na sua lista depois da leitura.</span></div>`);
+  } catch (e) {
+    statusEnvio(`<div class="aviso critico"><b>A importação parou</b><span class="pequeno">${esc(String(e && e.message || e))}</span></div>`);
+  }
 }
 async function fotografar() {
   if (!NATIVO) return $("#arq-camera").click();
