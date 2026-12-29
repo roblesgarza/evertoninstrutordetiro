@@ -1190,6 +1190,8 @@ const DTX_NOMES = { CR: "CR", CRAF: "CRAF", GT: "Guia de trânsito", EXAME_PSICO
 .dtx-gaveta{width:min(560px,100%);height:100%;overflow:auto;background:var(--bg,#0A0A0C);border-left:1px solid var(--line);padding:18px}
 .dtx-doc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-top:6px}
 .dtx-doc .i{flex:1;min-width:0}
+/* celular: o texto fica numa linha inteira e os campos descem para a linha de baixo (antes o nome da arma quebrava letra por letra) */
+@media(max-width:640px){.dtx-doc{flex-wrap:wrap}.dtx-doc .i{flex:1 1 100%}.dtx-doc input{flex:1 1 120px;min-width:0}}
 .dtx-gt{font:600 12px 'Chakra Petch';letter-spacing:.05em;text-transform:uppercase;color:var(--ouro);margin:14px 0 2px}
 `;
   const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
