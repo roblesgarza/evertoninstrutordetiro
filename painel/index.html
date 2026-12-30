@@ -4639,7 +4639,14 @@ function reduzirFoto(arquivo) {
 const lerBase64 = (arquivo) => new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = falha; fr.readAsDataURL(arquivo); });
 // Importar do Portal PF (gov.br): botão ao lado de Fotografar e Enviar arquivo. No app Android, para todos os assinantes (liberado em 29/12/2026).
 function govbrBotao() { return NATIVO && NATIVO.importarPortalPF && D && D.assinante ? '<button class="btn sec" data-govbr><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Importar do Portal PF (gov.br)</button>' : ""; }
-function envioDoc() { const b = govbrBotao(); return b ? ENVIO_DOC.replace(/<\/div>$/, b + "</div>") : ENVIO_DOC; }
+// Importar do Sinarm-CAC (PF) e do SisGCorp (Exército): EM TESTE desde 29/12/2026, só no app Android e só para a equipe.
+function sisgBotoes() {
+  if (!NATIVO || !D || !D.assinante || !(D.assinante.admin || D.assinante._admin)) return "";
+  const ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>';
+  return (NATIVO.importarSinarmCAC ? '<button class="btn sec" data-sisg="sinarm">' + ic + 'Importar do Sinarm-CAC (teste)</button>' : "") + (NATIVO.importarSisGCorp ? '<button class="btn sec" data-sisg="sisgcorp">' + ic + 'Importar do SisGCorp (teste)</button>' : "");
+}
+function envioDoc() { const b = govbrBotao() + sisgBotoes(); return b ? ENVIO_DOC.replace(/<\/div>$/, b + "</div>") : ENVIO_DOC; }
+document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-sisg]"); if (b) importarSisg(b.getAttribute("data-sisg")); });
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-govbr]"); if (b) importarGovbr(); });
 function statusEnvio(html) { const el = $("#envio"); if (el) el.innerHTML = html; }
 // devolve "novo", "repetido", "fila" (sem internet) ou "erro"; extra leva dados a mais para o servidor (ex.: protocolo do Portal PF)
@@ -4667,6 +4674,22 @@ async function importarGovbr() {
     if (r && r.ok === false) statusEnvio(`<div class="aviso critico"><b>Não foi possível abrir o Portal PF</b><span class="pequeno">${esc(String(r.motivo || "Tente de novo."))}</span></div>`);
     else if (!n) statusEnvio('<div class="aviso info"><b>Nenhum documento veio do Portal PF</b><span class="pequeno">Se você entrou no portal e tocou em Importar, anote o que apareceu na faixa preta do rodapé e avise a nossa equipe.</span></div>');
     else statusEnvio(`<div class="aviso info"><b>Portal PF: ${novos} documento(s) novo(s)</b><span class="pequeno">${repetidos ? repetidos + " já estavam na sua conta e não foram repetidos. " : ""}${falhas ? falhas + " não puderam ser lidos. " : ""}Os novos aparecem na sua lista e a nossa equipe vai conferir.</span></div>`);
+  } catch (e) {
+    statusEnvio(`<div class="aviso critico"><b>A importação parou</b><span class="pequeno">${esc(String(e && e.message || e))}</span></div>`);
+  }
+}
+// Sinarm-CAC e SisGCorp são o mesmo sistema em dois endereços; o app abre, a pessoa entra com o gov.br e toca em Importar na faixa do rodapé.
+async function importarSisg(qual) {
+  const fn = NATIVO && (qual === "sinarm" ? NATIVO.importarSinarmCAC : NATIVO.importarSisGCorp);
+  if (!fn) return;
+  const nome = qual === "sinarm" ? "Sinarm-CAC" : "SisGCorp";
+  let n = 0, novos = 0, repetidos = 0, falhas = 0;
+  statusEnvio(`<div class="card"><span class="carregando"></span>Abrindo o ${nome}… Entre com a sua conta gov.br pelo ícone da engrenagem e depois toque em Importar na faixa do rodapé. O Ática não vê nem guarda a sua senha: só os PDFs dos seus processos deferidos vêm para cá.</div>`);
+  try {
+    const r = await fn(async (f) => { n++; try { const x = await enviarDocumento(f.base64, f.mime || "application/pdf", f.protocolo ? { pf_protocolo: String(f.protocolo) } : {}); if (x === "novo" || x === "fila") novos++; else if (x === "repetido") repetidos++; else falhas++; } catch (e) { falhas++; } }, () => {});
+    if (r && r.ok === false) statusEnvio(`<div class="aviso critico"><b>Não foi possível abrir o ${nome}</b><span class="pequeno">${esc(String(r.motivo || "Tente de novo."))}</span></div>`);
+    else if (!n) statusEnvio(`<div class="aviso info"><b>Nenhum documento veio do ${nome}</b><span class="pequeno">Se você entrou e tocou em Importar, anote o que apareceu na faixa preta do rodapé e avise a nossa equipe.</span></div>`);
+    else statusEnvio(`<div class="aviso info"><b>${nome}: ${novos} documento(s) novo(s)</b><span class="pequeno">${repetidos ? repetidos + " já estavam na sua conta e não foram repetidos. " : ""}${falhas ? falhas + " não entraram (não lidos ou acima do limite de envios por hora; importe de novo mais tarde). " : ""}Os novos aparecem na sua lista e a nossa equipe vai conferir.</span></div>`);
   } catch (e) {
     statusEnvio(`<div class="aviso critico"><b>A importação parou</b><span class="pequeno">${esc(String(e && e.message || e))}</span></div>`);
   }
