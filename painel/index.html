@@ -4639,11 +4639,11 @@ function reduzirFoto(arquivo) {
 const lerBase64 = (arquivo) => new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = falha; fr.readAsDataURL(arquivo); });
 // Importar do Portal PF (gov.br): botão ao lado de Fotografar e Enviar arquivo. No app Android, para todos os assinantes (liberado em 29/12/2026).
 function govbrBotao() { return NATIVO && NATIVO.importarPortalPF && D && D.assinante ? '<button class="btn sec" data-govbr><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Importar do Portal PF (gov.br)</button>' : ""; }
-// Importar do Sinarm-CAC (PF) e do SisGCorp (Exército): EM TESTE desde 29/12/2026, só no app Android e só para a equipe.
+// Importar do Sinarm-CAC (PF) e do SisGCorp (Exército): só no app Android; liberado para todos os assinantes em 30/12/2026.
 function sisgBotoes() {
-  if (!NATIVO || !D || !D.assinante || !(D.assinante.admin || D.assinante._admin)) return "";
+  if (!NATIVO || !D || !D.assinante) return "";
   const ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>';
-  return (NATIVO.importarSinarmCAC ? '<button class="btn sec" data-sisg="sinarm">' + ic + 'Importar do Sinarm-CAC (teste)</button>' : "") + (NATIVO.importarSisGCorp ? '<button class="btn sec" data-sisg="sisgcorp">' + ic + 'Importar do SisGCorp (teste)</button>' : "");
+  return (NATIVO.importarSinarmCAC ? '<button class="btn sec" data-sisg="sinarm">' + ic + 'Importar do Sinarm-CAC (gov.br)</button>' : "") + (NATIVO.importarSisGCorp ? '<button class="btn sec" data-sisg="sisgcorp">' + ic + 'Importar do SisGCorp (gov.br)</button>' : "");
 }
 function envioDoc() { const b = govbrBotao() + sisgBotoes(); return b ? ENVIO_DOC.replace(/<\/div>$/, b + "</div>") : ENVIO_DOC; }
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-sisg]"); if (b) importarSisg(b.getAttribute("data-sisg")); });
