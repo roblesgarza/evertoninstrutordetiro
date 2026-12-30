@@ -4637,34 +4637,36 @@ function reduzirFoto(arquivo) {
   });
 }
 const lerBase64 = (arquivo) => new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = falha; fr.readAsDataURL(arquivo); });
-// Importar do Portal PF (gov.br): botão ao lado de Fotografar e Enviar arquivo (29/12/2026). Só no app Android e, enquanto está em teste, só para a equipe.
-function govbrBotao() { return NATIVO && NATIVO.importarPortalPF && D && D.assinante && (D.assinante.admin || D.assinante._admin) ? '<button class="btn sec" data-govbr><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Importar do Portal PF (gov.br)</button>' : ""; }
+// Importar do Portal PF (gov.br): botão ao lado de Fotografar e Enviar arquivo. No app Android, para todos os assinantes (liberado em 29/12/2026).
+function govbrBotao() { return NATIVO && NATIVO.importarPortalPF && D && D.assinante ? '<button class="btn sec" data-govbr><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Importar do Portal PF (gov.br)</button>' : ""; }
 function envioDoc() { const b = govbrBotao(); return b ? ENVIO_DOC.replace(/<\/div>$/, b + "</div>") : ENVIO_DOC; }
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-govbr]"); if (b) importarGovbr(); });
 function statusEnvio(html) { const el = $("#envio"); if (el) el.innerHTML = html; }
-async function enviarDocumento(base64, mime) {
+// devolve "novo", "repetido", "fila" (sem internet) ou "erro"; extra leva dados a mais para o servidor (ex.: protocolo do Portal PF)
+async function enviarDocumento(base64, mime, extra = {}) {
   statusEnvio('<div class="card"><span class="carregando"></span>Lendo o documento… isso leva alguns segundos.</div>');
-  const r = await api("enviar_documento", { arquivo: base64, mime });
-  if (r.enfileirado) { statusEnvio(`<div class="aviso info"><b>Sem internet agora</b><span class="pequeno">O documento ficou guardado neste aparelho e será enviado sozinho quando o sinal voltar.</span></div>`); return; }
-  if (!r.ok && /já está na sua conta/.test(r.erro || "")) { statusEnvio(`<div class="aviso info"><b>Documento já enviado</b><span class="pequeno">${esc(r.erro)}</span></div>`); return; }
-  if (!r.ok) { usoReg("erro", "documento", r.erro || "falha no envio"); statusEnvio(`<div class="aviso critico"><b>Não deu certo</b><span class="pequeno">${esc(r.erro || "Tente de novo.")}</span></div>`); return; }
+  const r = await api("enviar_documento", { arquivo: base64, mime, ...extra });
+  if (r.enfileirado) { statusEnvio(`<div class="aviso info"><b>Sem internet agora</b><span class="pequeno">O documento ficou guardado neste aparelho e será enviado sozinho quando o sinal voltar.</span></div>`); return "fila"; }
+  if (!r.ok && /já está na sua conta/.test(r.erro || "")) { statusEnvio(`<div class="aviso info"><b>Documento já enviado</b><span class="pequeno">${esc(r.erro)}</span></div>`); return "repetido"; }
+  if (!r.ok) { usoReg("erro", "documento", r.erro || "falha no envio"); statusEnvio(`<div class="aviso critico"><b>Não deu certo</b><span class="pequeno">${esc(r.erro || "Tente de novo.")}</span></div>`); return "erro"; }
   await carregar();
   if (tela === "caca" && cacaDocAlvo && cacaDocAlvo.lista) { subTela = cacaDocAlvo.volta || "propriedades"; cacaDocAlvo = null; montarMenu(); render(); }
   else if (tela === "caca" && cacaDocAlvo) { const C = cacaLer(), al = cacaDocAlvo, ch = CACA_GERAL.includes(al.k) ? "_" : al.prop; C.docs = C.docs || {}; C.docs[ch] = C.docs[ch] || {}; (C.docs[ch][al.k] = C.docs[ch][al.k] || []).push({ em: new Date().toISOString(), tipo: r.nome_tipo || "" }); if (al.ctf && r.validade && (!C.ctf || r.validade > C.ctf)) C.ctf = r.validade; cacaGravar(C); cacaDocAlvo = null; if (al.ctf) subTela = "ctf"; else { cacaPasta = al.prop; subTela = "propriedades"; } montarMenu(); render(); window.scrollTo(0, 0); }
   else { tela = "documentos"; montarMenu(); render(); }
   statusEnvio(`<div class="aviso ${r.vencido ? "atencao" : "info"}"><b>${esc(r.nome_tipo[0].toUpperCase() + r.nome_tipo.slice(1))} recebido ✓</b><span class="pequeno">${r.arma ? esc(r.arma) + " · " : ""}${r.validade ? (r.vencido ? "venceu em " : "válido até ") + br(r.validade) : (r.nome_tipo === "nota fiscal" ? "guardada em Documentos › Notas fiscais" : "sem validade lida")} · a nossa equipe vai conferir.</span></div>`);
+  return "novo";
 }
-// Importar do Portal PF (gov.br): só no app Android com o importador e, por enquanto, só para administradores (em teste, 29/12/2026).
+// Importar do Portal PF (gov.br): só no app Android com o importador; liberado para todos os assinantes em 29/12/2026.
 // O atirador entra com a própria conta gov.br no navegador interno do app; só os PDFs voltam para cá.
 async function importarGovbr() {
   if (!NATIVO || !NATIVO.importarPortalPF) return;
-  let n = 0;
-  statusEnvio('<div class="card"><span class="carregando"></span>Abrindo o Portal PF… Entre com a sua conta gov.br e, na lista de solicitações, toque em Importar na faixa do rodapé.</div>');
+  let n = 0, novos = 0, repetidos = 0, falhas = 0;
+  statusEnvio('<div class="card"><span class="carregando"></span>Abrindo o Portal PF… Entre com a sua conta gov.br e, na lista de solicitações, toque em Importar na faixa do rodapé. O Ática não vê nem guarda a sua senha: só os PDFs dos seus processos concluídos vêm para cá.</div>');
   try {
-    const r = await NATIVO.importarPortalPF(async (f) => { n++; try { await enviarDocumento(f.base64, f.mime || "application/pdf"); } catch (e) {} }, () => {});
+    const r = await NATIVO.importarPortalPF(async (f) => { n++; try { const x = await enviarDocumento(f.base64, f.mime || "application/pdf", f.protocolo ? { pf_protocolo: String(f.protocolo) } : {}); if (x === "novo" || x === "fila") novos++; else if (x === "repetido") repetidos++; else falhas++; } catch (e) { falhas++; } }, () => {});
     if (r && r.ok === false) statusEnvio(`<div class="aviso critico"><b>Não foi possível abrir o Portal PF</b><span class="pequeno">${esc(String(r.motivo || "Tente de novo."))}</span></div>`);
     else if (!n) statusEnvio('<div class="aviso info"><b>Nenhum documento veio do Portal PF</b><span class="pequeno">Se você entrou no portal e tocou em Importar, anote o que apareceu na faixa preta do rodapé e avise a nossa equipe.</span></div>');
-    else statusEnvio(`<div class="aviso info"><b>${n} documento(s) recebidos do Portal PF</b><span class="pequeno">Os repetidos são descartados. Os novos aparecem na sua lista depois da leitura.</span></div>`);
+    else statusEnvio(`<div class="aviso info"><b>Portal PF: ${novos} documento(s) novo(s)</b><span class="pequeno">${repetidos ? repetidos + " já estavam na sua conta e não foram repetidos. " : ""}${falhas ? falhas + " não puderam ser lidos. " : ""}Os novos aparecem na sua lista e a nossa equipe vai conferir.</span></div>`);
   } catch (e) {
     statusEnvio(`<div class="aviso critico"><b>A importação parou</b><span class="pequeno">${esc(String(e && e.message || e))}</span></div>`);
   }
