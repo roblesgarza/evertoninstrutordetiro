@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora balística com seu rifle e luneta · Ática</title>
+<meta name="description" content="Escolha o rifle do seu acervo, a munição e a luneta: o Ática calcula elevação e vento em cliques, mostra o ponto no retículo e registra o agrupamento em MOA.">
+<link rel="canonical" href="https://aticacac.com.br/calculadora-balistica/">
+<meta name="theme-color" content="#09090B">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Calculadora balística com seu rifle e luneta · Ática">
+<meta property="og:description" content="Escolha o rifle do seu acervo, a munição e a luneta: o Ática calcula elevação e vento em cliques, mostra o ponto no retículo e registra o agrupamento em MOA.">
+<meta property="og:url" content="https://aticacac.com.br/calculadora-balistica/">
+<meta property="og:image" content="https://aticacac.com.br/img/og.jpg">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="48x48" href="/img/favicon-48.png"><link rel="apple-touch-icon" href="/data/app/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://aticacac.com.br/calculadora-balistica/", "url": "https://aticacac.com.br/calculadora-balistica/", "name": "Calculadora balística com seu rifle e luneta · Ática", "description": "Escolha o rifle do seu acervo, a munição e a luneta: o Ática calcula elevação e vento em cliques, mostra o ponto no retículo e registra o agrupamento em MOA.", "inLanguage": "pt-BR", "isPartOf": {"@type": "WebSite", "name": "Ática", "url": "https://aticacac.com.br/"}, "about": {"@type": "SoftwareApplication", "name": "Ática", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Android, iOS, Web", "url": "https://aticacac.com.br/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Ática", "item": "https://aticacac.com.br/"}, {"@type": "ListItem", "position": 2, "name": "Calculadora balística", "item": "https://aticacac.com.br/calculadora-balistica/"}]}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "A calculadora balística é gratuita?", "acceptedAnswer": {"@type": "Answer", "text": "Ela faz parte do app Ática e está incluída na assinatura, junto com o controle de documentos, habitualidade e acervo."}}, {"@type": "Question", "name": "Quais calibres posso usar?", "acceptedAnswer": {"@type": "Answer", "text": "O cálculo começou pelos calibres mais usados no Brasil, como .308 e 5,56, e a base de munições e lunetas segue crescendo."}}, {"@type": "Question", "name": "Funciona com a minha luneta?", "acceptedAnswer": {"@type": "Answer", "text": "O catálogo traz retículos de fabricantes como Vortex, Arken e Nightforce. Você escolhe o seu modelo e vê o ponto no retículo."}}, {"@type": "Question", "name": "O que é MOA?", "acceptedAnswer": {"@type": "Answer", "text": "É uma medida de ângulo usada para medir o tamanho do agrupamento e fazer correções na luneta. O Ática mede o agrupamento pela foto do alvo."}}]}]}</script>
+<style>
+body{margin:0;background:#09090B}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}
+a{color:#D4B36A;text-decoration:none}a:hover{color:#EBD39A}
+.lbl{font-family:'Chakra Petch',sans-serif;font-size:12px;letter-spacing:.22em;color:#9A9AA3}.lbl b{color:#D4B36A;font-weight:600}
+.h2{margin:0;font-family:'Chakra Petch',sans-serif;font-size:46px;line-height:1.05;text-transform:uppercase}
+.card{border:1px solid rgba(255,255,255,.1);background:#131318;padding:28px;border-radius:4px;display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-family:'Chakra Petch',sans-serif;font-size:21px}.card p{margin:0;color:#B8B8C0;font-size:15px;line-height:1.6}
+.row{display:flex;justify-content:space-between;align-items:center;background:#1E1E25;padding:11px 12px;border-radius:8px;font-size:13px;gap:8px}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.ok{background:rgba(110,200,140,.16);color:#8FD4A0}.at{background:rgba(212,179,106,.16);color:#E6C77E}.cr{background:rgba(255,110,100,.16);color:#FF8B80}
+.step{flex:1 1 180px;min-width:0;border:1px solid rgba(212,179,106,.28);background:#0F0F13;border-radius:4px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.step .n{font-family:'Chakra Petch',sans-serif;color:#D4B36A;font-size:28px}
+details{border:1px solid rgba(255,255,255,.1);background:#131318;border-radius:4px;padding:18px 22px}
+summary{cursor:pointer;font-family:'Chakra Petch',sans-serif;font-size:19px;color:#EDEDF0}
+details p{margin:12px 0 0;color:#B8B8C0;font-size:15px;line-height:1.6}
+@media (max-width:720px){h1{font-size:42px!important}.h2{font-size:32px!important}section>div,header>div{padding-left:20px!important;padding-right:20px!important}nav{display:none!important}}
+</style>
+</head>
+<body>
+<div style="font-family:Manrope,system-ui,sans-serif;color:#EDEDF0;background:#09090B;min-height:100%">
+
+  <header style="position:sticky;top:0;z-index:5;background:rgba(9,9,11,.9);border-bottom:1px solid rgba(212,179,106,.16)">
+    <div style="max-width:1280px;margin:0 auto;padding:16px 32px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap">
+      <a href="/" style="display:flex;align-items:center;gap:12px;color:#EDEDF0">
+        <img src="/img/atica-cac-selo.png" alt="" width="38" height="38" style="display:block">
+        <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:21px;letter-spacing:.16em">ÁTICA</span><span style="font-size:13px;color:#9A9AA3;letter-spacing:.1em">· CALCULADORA BALÍSTICA</span>
+      </a>
+      <nav style="display:flex;gap:26px;font-size:14px;flex-wrap:wrap" aria-label="Principal">
+        <a href="#funciona" style="color:#C9C9CF">O que faz</a><a href="#como" style="color:#C9C9CF">Como funciona</a><a href="#duvidas" style="color:#C9C9CF">Dúvidas</a><a href="/#planos" style="color:#C9C9CF">Planos</a>
+      </nav>
+      <div style="display:flex;gap:10px"><a href="/painel/" style="padding:11px 18px;border:1px solid rgba(212,179,106,.35);color:#EDEDF0;font-size:14px;border-radius:2px">Entrar</a><a href="/assinatura/" style="padding:11px 20px;background:#D4B36A;color:#09090B;font-weight:700;font-size:14px;border-radius:2px">Assinar</a></div>
+    </div>
+  </header>
+
+  <section style="border-bottom:1px solid rgba(212,179,106,.14);background:radial-gradient(ellipse at 78% 40%,rgba(212,179,106,.10),transparent 60%)">
+    <div style="max-width:1280px;margin:0 auto;padding:96px 32px 88px;display:flex;flex-wrap:wrap;gap:56px;align-items:center">
+      <div style="flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:24px">
+        <div class="lbl"><a href="/" style="color:#D4B36A;font-weight:600">ÁTICA</a> · BALÍSTICA E CADERNETA</div>
+        <h1 style="margin:0;font-family:'Chakra Petch',sans-serif;font-size:62px;line-height:1.02;text-transform:uppercase">Calculadora balística<br><span style="color:#D4B36A">com o seu equipamento.</span></h1>
+        <p style="margin:0;font-size:19px;line-height:1.65;color:#C4C4CC;max-width:600px">Escolha o rifle do seu acervo, a munição e a luneta. O Ática dá a elevação e o vento em cliques, mostra o ponto no seu retículo e guarda cada alvo na caderneta.</p>
+        <div style="display:flex;gap:14px;flex-wrap:wrap"><a href="/assinatura/" style="padding:17px 30px;background:#D4B36A;color:#09090B;font-weight:700;border-radius:2px">Quero usar a calculadora balística</a><a href="https://wa.me/5517991364877?text=Quero%20conhecer%20o%20%C3%81tica%20%28Calculadora%20bal%C3%ADstica%29" target="_blank" rel="noopener" style="padding:17px 30px;border:1px solid rgba(212,179,106,.35);color:#EDEDF0;border-radius:2px">Tirar dúvidas no WhatsApp</a></div>
+      </div>
+      <div style="flex:1 1 380px;min-width:0">
+        <div style="border:1px solid rgba(255,255,255,.14);border-radius:12px;background:#0E0E12;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden">
+          <div style="display:flex;gap:6px;padding:10px 14px;background:#17171C"><span style="width:10px;height:10px;border-radius:50%;background:#3A3A42"></span><span style="width:10px;height:10px;border-radius:50%;background:#3A3A42"></span><span style="width:10px;height:10px;border-radius:50%;background:#3A3A42"></span><span style="margin-left:10px;font-size:11px;color:#77777F">App Ática</span></div>
+          <div style="padding:18px;display:flex;flex-direction:column;gap:12px">
+            <div class="lbl" style="font-size:10px">CORREÇÃO · .308 · 300 M</div>
+            <div class="row"><span>Elevação</span><span class="tag ok">12 cliques ↑</span></div><div class="row"><span>Vento 10 km/h</span><span class="tag ok">4 cliques →</span></div><div class="row"><span>Retículo</span><span class="tag at">ponto marcado</span></div><div class="row"><span>Agrupamento</span><span class="tag ok">0,8 MOA</span></div>
+            <div style="font-size:10px;color:#77777F;text-align:center">Valores ilustrativos</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="funciona" style="max-width:1280px;margin:0 auto;padding:96px 32px">
+    <div class="lbl"><b>01</b> — O QUE O ÁTICA FAZ</div>
+    <h2 class="h2" style="margin:14px 0 44px">Calculadora balística no seu bolso</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px"><div class="card"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h14l6 6v22H9z" fill="none" stroke="#D4B36A" stroke-width="2"/><path d="M14 20l4 4 7-8" fill="none" stroke="#D4B36A" stroke-width="2"/></svg><h3>Rifle do seu acervo</h3><p>Os rifles já vêm do seu acervo e podem ser personalizados, por exemplo com cano trocado.</p></div><div class="card"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h14l6 6v22H9z" fill="none" stroke="#D4B36A" stroke-width="2"/><path d="M14 20l4 4 7-8" fill="none" stroke="#D4B36A" stroke-width="2"/></svg><h3>Correção em cliques</h3><p>Elevação e vento convertidos para os cliques da sua torre, para cada distância.</p></div><div class="card"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h14l6 6v22H9z" fill="none" stroke="#D4B36A" stroke-width="2"/><path d="M14 20l4 4 7-8" fill="none" stroke="#D4B36A" stroke-width="2"/></svg><h3>Retículos dos fabricantes</h3><p>Escolha a sua luneta e veja o ponto de mira no seu retículo. O app não diz qual é o melhor: ajuda você a alinhar o seu.</p></div><div class="card"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h14l6 6v22H9z" fill="none" stroke="#D4B36A" stroke-width="2"/><path d="M14 20l4 4 7-8" fill="none" stroke="#D4B36A" stroke-width="2"/></svg><h3>Tabela por distância</h3><p>A tabela de correções da arma e da munição que você usa, pronta para levar ao estande.</p></div><div class="card"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h14l6 6v22H9z" fill="none" stroke="#D4B36A" stroke-width="2"/><path d="M14 20l4 4 7-8" fill="none" stroke="#D4B36A" stroke-width="2"/></svg><h3>Caderneta de alvos</h3><p>Foto do alvo com o agrupamento medido em MOA, ligado à arma, à munição e à distância.</p></div><div class="card"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 4h14l6 6v22H9z" fill="none" stroke="#D4B36A" stroke-width="2"/><path d="M14 20l4 4 7-8" fill="none" stroke="#D4B36A" stroke-width="2"/></svg><h3>Histórico e evolução</h3><p>Compare os seus melhores alvos por arma, munição, distância e modalidade.</p></div></div>
+  </section>
+
+  <section id="como" style="background:#0F0F13;border-top:1px solid rgba(212,179,106,.14);border-bottom:1px solid rgba(212,179,106,.14)">
+    <div style="max-width:1280px;margin:0 auto;padding:96px 32px;display:flex;flex-direction:column;gap:40px">
+      <div><div class="lbl"><b>02</b> — COMO FUNCIONA</div><h2 class="h2" style="margin-top:14px">Em quatro passos</h2></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:stretch"><div class="step"><span class="n">01</span><b>Escolha o rifle</b><span style="color:#B8B8C0;font-size:14px">Do seu acervo, com os ajustes do seu equipamento.</span></div><div class="step"><span class="n">02</span><b>Munição e luneta</b><span style="color:#B8B8C0;font-size:14px">Calibre, projétil e retículo da sua luneta.</span></div><div class="step"><span class="n">03</span><b>Correção calculada</b><span style="color:#B8B8C0;font-size:14px">Elevação e vento em cliques, por distância.</span></div><div class="step" style="border-color:#D4B36A;background:rgba(212,179,106,.06)"><span class="n">04</span><b>Registre o alvo</b><span style="color:#B8B8C0;font-size:14px">Foto do alvo com o agrupamento em MOA.</span></div></div>
+    </div>
+  </section>
+
+  <section id="duvidas" style="max-width:900px;margin:0 auto;padding:96px 32px;display:flex;flex-direction:column;gap:14px">
+    <div class="lbl"><b>03</b> — DÚVIDAS FREQUENTES</div>
+    <h2 class="h2" style="margin:14px 0 20px">Perguntas sobre calculadora balística</h2>
+    <details><summary>A calculadora balística é gratuita?</summary><p>Ela faz parte do app Ática e está incluída na assinatura, junto com o controle de documentos, habitualidade e acervo.</p></details><details><summary>Quais calibres posso usar?</summary><p>O cálculo começou pelos calibres mais usados no Brasil, como .308 e 5,56, e a base de munições e lunetas segue crescendo.</p></details><details><summary>Funciona com a minha luneta?</summary><p>O catálogo traz retículos de fabricantes como Vortex, Arken e Nightforce. Você escolhe o seu modelo e vê o ponto no retículo.</p></details><details><summary>O que é MOA?</summary><p>É uma medida de ângulo usada para medir o tamanho do agrupamento e fazer correções na luneta. O Ática mede o agrupamento pela foto do alvo.</p></details>
+  </section>
+
+  <section style="border-top:1px solid rgba(212,179,106,.14)">
+    <div style="max-width:900px;margin:0 auto;padding:96px 32px;text-align:center;display:flex;flex-direction:column;gap:20px;align-items:center">
+      <h2 class="h2" style="font-size:44px">Nada vence sem aviso.<br><span style="color:#D4B36A">Comece hoje.</span></h2>
+      <p style="margin:0;color:#C4C4CC;font-size:18px">Plano fundador por R$ 199 no 1º ano para os 20 primeiros assinantes. Android, iPhone e web.</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center"><a href="/assinatura/" style="padding:18px 34px;background:#D4B36A;color:#09090B;font-weight:700;border-radius:2px">Assinar o Ática</a><a href="/" style="padding:18px 34px;border:1px solid rgba(212,179,106,.35);color:#EDEDF0;border-radius:2px">Ver todas as funcionalidades</a></div>
+    </div>
+  </section>
+
+  <footer style="border-top:1px solid rgba(212,179,106,.14)">
+    <div style="max-width:1280px;margin:0 auto;padding:34px 32px;display:flex;flex-direction:column;gap:14px;color:#9A9AA3;font-size:14px">
+      <div>Funcionalidades: <a href="/controle-de-habitualidade-cac/">Habitualidade</a> · <a href="/renovacao-cr-craf/">Renovação de CR e CRAF</a> · <a href="/guia-de-transito/">Guia de trânsito</a> · <a href="/manejo-javali-simaf/">Manejo e SIMAF</a></div>
+      <div style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap"><span>Ática Cursos e Treinamentos · Mirassol/SP</span><span><a href="/">Início</a> · <a href="/campeonato/">Campeonato</a> · <a href="/ajuda/">Como usar</a> · <a href="/despachantes/">Despachantes</a> · <a href="/privacidade/">Privacidade</a> · <a href="https://wa.me/5517991364877" target="_blank" rel="noopener">WhatsApp</a></span></div>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
