@@ -4655,6 +4655,7 @@ async function enviarDocumento(base64, mime, extra = {}) {
   const r = await api("enviar_documento", { arquivo: base64, mime, ...extra });
   if (r.enfileirado) { statusEnvio(`<div class="aviso info"><b>Sem internet agora</b><span class="pequeno">O documento ficou guardado neste aparelho e será enviado sozinho quando o sinal voltar.</span></div>`); return "fila"; }
   if (!r.ok && /já está na sua conta/.test(r.erro || "")) { statusEnvio(`<div class="aviso info"><b>Documento já enviado</b><span class="pequeno">${esc(r.erro)}</span></div>`); return "repetido"; }
+  if (!r.ok && (r.limite || /Muitos envios em pouco tempo/.test(r.erro || ""))) { statusEnvio(`<div class="aviso atencao"><b>Limite de envios por hora</b><span class="pequeno">${esc(r.erro || "Tente de novo mais tarde.")}</span></div>`); return "limite"; }
   if (!r.ok) { usoReg("erro", "documento", r.erro || "falha no envio"); statusEnvio(`<div class="aviso critico"><b>Não deu certo</b><span class="pequeno">${esc(r.erro || "Tente de novo.")}</span></div>`); return "erro"; }
   await carregar();
   if (tela === "caca" && cacaDocAlvo && cacaDocAlvo.lista) { subTela = cacaDocAlvo.volta || "propriedades"; cacaDocAlvo = null; montarMenu(); render(); }
@@ -4683,13 +4684,13 @@ async function importarSisg(qual) {
   const fn = NATIVO && (qual === "sinarm" ? NATIVO.importarSinarmCAC : NATIVO.importarSisGCorp);
   if (!fn) return;
   const nome = qual === "sinarm" ? "Sinarm-CAC" : "SisGCorp";
-  let n = 0, novos = 0, repetidos = 0, falhas = 0;
+  let n = 0, novos = 0, repetidos = 0, falhas = 0, limite = 0;
   statusEnvio(`<div class="card"><span class="carregando"></span>Abrindo o ${nome}… Entre com a sua conta gov.br pelo ícone da engrenagem e depois toque em Importar na faixa do rodapé. O Ática não vê nem guarda a sua senha: só os PDFs dos seus processos deferidos vêm para cá.</div>`);
   try {
-    const r = await fn(async (f) => { n++; try { const x = await enviarDocumento(f.base64, f.mime || "application/pdf", f.protocolo ? { pf_protocolo: String(f.protocolo) } : {}); if (x === "novo" || x === "fila") novos++; else if (x === "repetido") repetidos++; else falhas++; } catch (e) { falhas++; } }, () => {});
+    const r = await fn(async (f) => { n++; try { const x = await enviarDocumento(f.base64, f.mime || "application/pdf", f.protocolo ? { pf_protocolo: String(f.protocolo) } : {}); if (x === "novo" || x === "fila") novos++; else if (x === "repetido") repetidos++; else if (x === "limite") limite++; else falhas++; return x; } catch (e) { falhas++; return "erro"; } }, () => {});
     if (r && r.ok === false) statusEnvio(`<div class="aviso critico"><b>Não foi possível abrir o ${nome}</b><span class="pequeno">${esc(String(r.motivo || "Tente de novo."))}</span></div>`);
     else if (!n) statusEnvio(`<div class="aviso info"><b>Nenhum documento veio do ${nome}</b><span class="pequeno">Se você entrou e tocou em Importar, anote o que apareceu na faixa preta do rodapé e avise a nossa equipe.</span></div>`);
-    else statusEnvio(`<div class="aviso info"><b>${nome}: ${novos} documento(s) novo(s)</b><span class="pequeno">${repetidos ? repetidos + " já estavam na sua conta e não foram repetidos. " : ""}${falhas ? falhas + " não entraram (não lidos ou acima do limite de envios por hora; importe de novo mais tarde). " : ""}Os novos aparecem na sua lista e a nossa equipe vai conferir.</span></div>`);
+    else statusEnvio(`<div class="aviso info"><b>${nome}: ${novos} documento(s) novo(s)</b><span class="pequeno">${repetidos ? repetidos + " já estavam na sua conta e não foram repetidos. " : ""}${limite ? limite + " não entraram por causa do limite de envios por hora: importe de novo daqui a 1 hora, os que já entraram não se repetem. " : ""}${falhas ? falhas + " não puderam ser lidos ou já existem na conta de outra forma. " : ""}Os novos aparecem na sua lista e a nossa equipe vai conferir.</span></div>`);
   } catch (e) {
     statusEnvio(`<div class="aviso critico"><b>A importação parou</b><span class="pequeno">${esc(String(e && e.message || e))}</span></div>`);
   }
