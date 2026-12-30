@@ -4643,7 +4643,9 @@ function govbrBotao() { return NATIVO && NATIVO.importarPortalPF && D && D.assin
 function sisgBotoes() {
   if (!NATIVO || !D || !D.assinante) return "";
   const ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>';
-  return (NATIVO.importarSinarmCAC ? '<button class="btn sec" data-sisg="sinarm">' + ic + 'Importar do Sinarm-CAC (gov.br)</button>' : "") + (NATIVO.importarSisGCorp ? '<button class="btn sec" data-sisg="sisgcorp">' + ic + 'Importar do SisGCorp (gov.br)</button>' : "");
+  return (NATIVO.importarSinarmCAC ? '<button class="btn sec" data-sisg="sinarm">' + ic + 'Importar do Sinarm-CAC (gov.br)</button>' : "") + (NATIVO.importarSisGCorp ? '<button class="btn sec" data-sisg="sisgcorp">' + ic + 'Importar do SisGCorp (gov.br)</button>' : "")
+    // Ibama (Certificado de Regularidade do CTF + autorização de manejo do SIMAF): EM TESTE desde 30/12/2026, só para a equipe.
+    + (NATIVO.importarIbama && (D.assinante.admin || D.assinante._admin) ? '<button class="btn sec" data-sisg="ibama">' + ic + 'Importar do Ibama (teste)</button>' : "");
 }
 function envioDoc() { const b = govbrBotao() + sisgBotoes(); return b ? ENVIO_DOC.replace(/<\/div>$/, b + "</div>") : ENVIO_DOC; }
 document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-sisg]"); if (b) importarSisg(b.getAttribute("data-sisg")); });
@@ -4681,11 +4683,11 @@ async function importarGovbr() {
 }
 // Sinarm-CAC e SisGCorp são o mesmo sistema em dois endereços; o app abre, a pessoa entra com o gov.br e toca em Importar na faixa do rodapé.
 async function importarSisg(qual) {
-  const fn = NATIVO && (qual === "sinarm" ? NATIVO.importarSinarmCAC : NATIVO.importarSisGCorp);
+  const fn = NATIVO && (qual === "sinarm" ? NATIVO.importarSinarmCAC : qual === "ibama" ? NATIVO.importarIbama : NATIVO.importarSisGCorp);
   if (!fn) return;
-  const nome = qual === "sinarm" ? "Sinarm-CAC" : "SisGCorp";
+  const nome = qual === "sinarm" ? "Sinarm-CAC" : qual === "ibama" ? "Ibama" : "SisGCorp";
   let n = 0, novos = 0, repetidos = 0, falhas = 0, limite = 0;
-  statusEnvio(`<div class="card"><span class="carregando"></span>Abrindo o ${nome}… Entre com a sua conta gov.br pelo ícone da engrenagem e depois toque em Importar na faixa do rodapé. O Ática não vê nem guarda a sua senha: só os PDFs dos seus processos deferidos vêm para cá.</div>`);
+  statusEnvio(`<div class="card"><span class="carregando"></span>Abrindo o ${nome}… ${qual === "ibama" ? "Entre com a sua conta gov.br e depois toque em Importar na faixa do rodapé. O app pega o Certificado de Regularidade do CTF e, em seguida, a autorização de manejo no SIMAF. O Ática não vê nem guarda a sua senha." : "Entre com a sua conta gov.br pelo ícone da engrenagem e depois toque em Importar na faixa do rodapé. O Ática não vê nem guarda a sua senha: só os PDFs dos seus processos deferidos vêm para cá."}</div>`);
   try {
     const r = await fn(async (f) => { n++; try { const x = await enviarDocumento(f.base64, f.mime || "application/pdf", f.protocolo ? { pf_protocolo: String(f.protocolo) } : {}); if (x === "novo" || x === "fila") novos++; else if (x === "repetido") repetidos++; else if (x === "limite") limite++; else falhas++; return x; } catch (e) { falhas++; return "erro"; } }, () => {});
     if (r && r.ok === false) statusEnvio(`<div class="aviso critico"><b>Não foi possível abrir o ${nome}</b><span class="pequeno">${esc(String(r.motivo || "Tente de novo."))}</span></div>`);
